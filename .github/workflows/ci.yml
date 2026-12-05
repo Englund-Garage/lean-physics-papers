@@ -1,0 +1,49 @@
+name: Lean CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  hygiene:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Metadata, banned tokens, imports, toolchain pin
+        run: python3 tools/check_repo.py
+
+  build-and-audit:
+    needs: hygiene
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build (Mathlib olean cache)
+        uses: leanprover/lean-action@v1
+        with:
+          use-mathlib-cache: true
+          auto-config: false
+          build: true
+      - name: Axiom audit (propext, Classical.choice, Quot.sound only)
+        run: |
+          set -o pipefail
+          lake env lean tools/AxiomAudit.lean 2>&1 | tee axiom-audit.log
+      - name: Audit vs formalization.yaml
+        run: python3 tools/check_repo.py --audit axiom-audit.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: axiom-audit-${{ github.run_id }}
+          path: axiom-audit.log
+          if-no-files-found: warn

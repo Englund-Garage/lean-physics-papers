@@ -1,0 +1,82 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/mathlib-initiative/formalization.yaml/main/schema/formalization.schema.json
+# Modeled on google-deepmind/formal-papers per-paper metadata (v0.4).
+
+version: "v0.4"
+
+project:
+  name: "arxiv-2005.01852"
+  description: "Lean 4 formalization of selected results of \"A Quantum Router Architecture for High-Fidelity Entanglement Flows in Quantum Networks\" (arXiv:2005.01852v3)."
+  authors:
+    - "Dirk Englund (collection maintainer)"
+  license: "Apache-2.0"
+  lean_library: "Arxiv2005_01852"
+
+sources:
+  - title: "A Quantum Router Architecture for High-Fidelity Entanglement Flows in Quantum Networks"
+    authors:
+      - "Yuan Lee"
+      - "Eric Bersin"
+      - "Axel Dahlberg"
+      - "Stephanie Wehner"
+      - "Dirk Englund"
+    id: "https://arxiv.org/abs/2005.01852v3"
+    type: "article"
+    relationship: "formalizes"
+    license: "arXiv non-exclusive distribution license 1.0"
+    license_url: "https://arxiv.org/licenses/nonexclusive-distrib/1.0/"
+    author_endorsement: "author-maintained"
+    year: 2020
+    url: "https://arxiv.org/abs/2005.01852v3"
+    source_category: "arxiv"
+    arxiv: "2005.01852"
+    arxiv_version: "v3"
+    submitted_date: "2020-05-04"
+    journal_ref: "npj Quantum Information 8, 75 (2022)"
+    doi: "10.1038/s41534-022-00582-8"
+
+classification:
+  arxiv:
+    - "quant-ph"
+
+related_formalizations:
+  - id: "https://github.com/Englund-Garage/cqn-repeater-lean"
+    relationship: "imported-from"
+    commit: "1e45534059c05d838f5c95fde32a288ae04c10fd"
+  - id: "https://github.com/leanprover-community/mathlib4"
+    relationship: "builds-on"
+    rev: "v4.35.0 (56a005855ea17e0b0958f73ec801ae140b0a1679)"
+
+toolchain:
+  lean: "leanprover/lean4:v4.35.0"
+  mathlib: "56a005855ea17e0b0958f73ec801ae140b0a1679"
+
+automation:
+  methods:
+    - method: "agent-assisted"
+      notes: "AI-agent drafted; human-directed; kernel-checked"
+
+status:
+  axioms:
+    - "propext"
+    - "Classical.choice"
+    - "Quot.sound"
+  sorry_count: 0
+  sorry_in_definitions: 0
+  native_decide: false
+  project_local_axioms: 0
+  claims:
+    - decl_or_module: "lee_router_kernel_drift"
+      claim: "Suppl. Note 2, Eq. (1): one-step backlog drift E[Δ_{t+1}|Δ_t=d] = d(1−p)"
+      status: "formalized"
+    - decl_or_module: "lee_router_stationary_second_moment"
+      claim: "Suppl. Note 2, Eq. (2): exact stationary identity (2−p)E[Δ²] = (1−p)(m−E|Δ|); the printed chain is an upper bound"
+      status: "formalized (exact identity; see notes)"
+    - decl_or_module: "lee_router_rate_bounds"
+      claim: "Suppl. Note 2: router rate bounds"
+      status: "formalized"
+
+fidelity:
+  divergences: "See README.md, Formalization Notes"
+
+review:
+  status: "agent-reviewed"

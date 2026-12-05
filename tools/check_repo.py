@@ -1,0 +1,73 @@
+#!/usr/bin/env python3
+"""Repository hygiene + metadata checks for lean-physics-papers.
+
+Checks (fail on any violation):
+  * every papers/arxiv/<id>/ has formalization.yaml, README.md, lean/<Lib>.lean
+  * formalization.yaml: version v0.4, arxiv id matches the directory, sorry_count 0,
+    status.axioms subset of the allow-list, lean_library registered in lakefile.toml
+  * Lean sources: no sorry/admit/native_decide/axiom/opaque/implemented_by/unsafe/@[extern]
+  * imports only Mathlib, Lean core, or the paper's own library
+  * lean-toolchain is the shared v4.35.0 pin
+  * with --audit LOG: per-paper axioms from tools/AxiomAudit.lean equal status.axioms in the yaml
+"""
+import re, sys, pathlib, argparse
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
+BANNED = re.compile(r"\b(sorry|admit|native_decide|implemented_by|unsafe)\b|^\s*(private\s+)?(axiom|opaque)\s|@\[extern", re.M)
+COMMENT = re.compile(r"/-.*?-/|--[^\n]*", re.S)
+
+def yaml_field(text, key):
+    m = re.search(rf"^\s*{re.escape(key)}:\s*\"?([^\"\n]*)\"?", text, re.M)
+    return m.group(1).strip() if m else None
+
+def yaml_axioms(text):
+    m = re.search(r"^status:\n  axioms:\n((?:    - .*\n)+)", text, re.M)
+    return {l.split('"')[1] for l in m.group(1).splitlines()} if m else None
+
+def main():
+    ap = argparse.ArgumentParser(); ap.add_argument("--audit"); a = ap.parse_args()
+    errs = []
+    if (ROOT / "lean-toolchain").read_text().strip() != "leanprover/lean4:v4.35.0":
+        errs.append("lean-toolchain is not leanprover/lean4:v4.35.0")
+    lake = (ROOT / "lakefile.toml").read_text()
+    papers = sorted((ROOT / "papers" / "arxiv").iterdir())
+    if not papers: errs.append("no papers")
+    yaml_ax = {}
+    for d in papers:
+        pid = d.name
+        y = d / "formalization.yaml"
+        if not y.exists() or not (d / "README.md").exists():
+            errs.append(f"{pid}: missing formalization.yaml or README.md"); continue
+        t = y.read_text()
+        if yaml_field(t, "version") != "v0.4": errs.append(f"{pid}: version != v0.4")
+        if yaml_field(t, "arxiv") != pid: errs.append(f"{pid}: arxiv field mismatch")
+        if yaml_field(t, "sorry_count") != "0": errs.append(f"{pid}: sorry_count != 0")
+        lib = yaml_field(t, "lean_library")
+        if not lib or f'name = "{lib}"' not in lake: errs.append(f"{pid}: lean_library {lib} not in lakefile.toml")
+        if lib and not (d / "lean" / f"{lib}.lean").exists(): errs.append(f"{pid}: lean/{lib}.lean missing")
+        ax = yaml_axioms(t)
+        if ax is None or not ax <= ALLOWED: errs.append(f"{pid}: status.axioms {ax} not within allow-list")
+        yaml_ax[lib] = ax
+        for f in (d / "lean").rglob("*.lean"):
+            src = f.read_text(); code = COMMENT.sub("", src)
+            for m in BANNED.finditer(code):
+                errs.append(f"{f.relative_to(ROOT)}: banned token {m.group(0).strip()!r}")
+            for imp in re.findall(r"^import\s+(\S+)", src, re.M):
+                if not (imp.startswith("Mathlib") or imp in ("Lean", "Std") or imp.split(".")[0] == lib):
+                    errs.append(f"{f.relative_to(ROOT)}: disallowed import {imp}")
+    if a.audit:
+        log = pathlib.Path(a.audit).read_text()
+        if "paper-axiom-audit OK" not in log: errs.append("axiom audit did not report OK")
+        seen = {}
+        for lib, cnt, axs in re.findall(r"AUDIT (\S+) decls=(\d+) axioms=\[([^\]]*)\]", log):
+            seen[lib] = set(filter(None, axs.split(",")))
+        for lib, ax in yaml_ax.items():
+            if lib not in seen: errs.append(f"{lib}: missing from axiom audit")
+            elif ax is not None and seen[lib] != ax: errs.append(f"{lib}: audit axioms {sorted(seen[lib])} != yaml {sorted(ax)}")
+    for e in errs: print("ERROR:", e)
+    print(f"check_repo: {len(papers)} papers, {len(errs)} errors")
+    sys.exit(1 if errs else 0)
+
+if __name__ == "__main__":
+    main()

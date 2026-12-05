@@ -1,0 +1,39 @@
+name = "lean_physics_papers"
+version = "0.1.0"
+defaultTargets = ["Arxiv2005_01852", "Arxiv2206_03670", "Arxiv2306_09216"]
+
+# One lean_lib per formalized paper (srcDir = papers/arxiv/<id>/lean), plus a root
+# library that imports all of them. Shared toolchain pin: Lean v4.35.0 + Mathlib v4.35.0.
+[leanOptions]
+pp.unicode.fun = true
+autoImplicit = false
+relaxedAutoImplicit = false
+warn.sorry = true
+weak.linter.sorryStatement = true
+
+[[require]]
+name = "mathlib"
+git = "https://github.com/leanprover-community/mathlib4.git"
+# tag v4.35.0
+rev = "56a005855ea17e0b0958f73ec801ae140b0a1679"
+
+# arXiv:2005.01852 -- Lee, Bersin, Dahlberg, Wehner, Englund (quantum router)
+[[lean_lib]]
+name = "Arxiv2005_01852"
+srcDir = "papers/arxiv/2005.01852/lean"
+globs = ["Arxiv2005_01852", "Arxiv2005_01852.+"]
+roots = ["Arxiv2005_01852"]
+
+# arXiv:2206.03670 -- Chen, Dhara, Heuck, Lee, Dai, Guha, Englund (ZALM multiplexing)
+[[lean_lib]]
+name = "Arxiv2206_03670"
+srcDir = "papers/arxiv/2206.03670/lean"
+globs = ["Arxiv2206_03670", "Arxiv2206_03670.+"]
+roots = ["Arxiv2206_03670"]
+
+# arXiv:2306.09216 -- Choi, Davis, Iñesta, Englund (quantum tree networks)
+[[lean_lib]]
+name = "Arxiv2306_09216"
+srcDir = "papers/arxiv/2306.09216/lean"
+globs = ["Arxiv2306_09216", "Arxiv2306_09216.+"]
+roots = ["Arxiv2306_09216"]

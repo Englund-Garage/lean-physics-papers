@@ -1,0 +1,90 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/mathlib-initiative/formalization.yaml/main/schema/formalization.schema.json
+# Modeled on google-deepmind/formal-papers per-paper metadata (v0.4).
+
+version: "v0.4"
+
+project:
+  name: "arxiv-2206.03670"
+  description: "Lean 4 formalization of selected results of \"Zero-Added-Loss Entangled-Photon Multiplexing for Ground- and Space-Based Quantum Networks\" (arXiv:2206.03670v3)."
+  authors:
+    - "Dirk Englund (collection maintainer)"
+  license: "Apache-2.0"
+  lean_library: "Arxiv2206_03670"
+
+sources:
+  - title: "Zero-Added-Loss Entangled-Photon Multiplexing for Ground- and Space-Based Quantum Networks"
+    authors:
+      - "Kevin C. Chen"
+      - "Prajit Dhara"
+      - "Mikkel Heuck"
+      - "Yuan Lee"
+      - "Wenhan Dai"
+      - "Saikat Guha"
+      - "Dirk Englund"
+    id: "https://arxiv.org/abs/2206.03670v3"
+    type: "article"
+    relationship: "formalizes"
+    license: "CC-BY-4.0"
+    license_url: "https://creativecommons.org/licenses/by/4.0/"
+    author_endorsement: "author-maintained"
+    year: 2022
+    url: "https://arxiv.org/abs/2206.03670v3"
+    source_category: "arxiv"
+    arxiv: "2206.03670"
+    arxiv_version: "v3"
+    submitted_date: "2022-06-08"
+    journal_ref: "Phys. Rev. Applied 19, 054029 (2023)"
+    doi: "10.1103/PhysRevApplied.19.054029"
+
+classification:
+  arxiv:
+    - "quant-ph"
+
+related_formalizations:
+  - id: "https://github.com/Englund-Garage/cqn-repeater-lean"
+    relationship: "imported-from"
+    commit: "1e45534059c05d838f5c95fde32a288ae04c10fd"
+  - id: "https://github.com/leanprover-community/mathlib4"
+    relationship: "builds-on"
+    rev: "v4.35.0 (56a005855ea17e0b0958f73ec801ae140b0a1679)"
+
+toolchain:
+  lean: "leanprover/lean4:v4.35.0"
+  mathlib: "56a005855ea17e0b0958f73ec801ae140b0a1679"
+
+automation:
+  methods:
+    - method: "agent-assisted"
+      notes: "AI-agent drafted; human-directed; kernel-checked"
+
+status:
+  axioms:
+    - "propext"
+    - "Classical.choice"
+    - "Quot.sound"
+  sorry_count: 0
+  sorry_in_definitions: 0
+  native_decide: false
+  project_local_axioms: 0
+  claims:
+    - decl_or_module: "zalm_multiplexed_success"
+      claim: "Sec. III.B: multiplexed success probability"
+      status: "formalized"
+    - decl_or_module: "zalm_switch_tree_efficiency"
+      claim: "Sec. III.A: switch-tree efficiency"
+      status: "formalized"
+    - decl_or_module: "zalm_detector_multiphoton_bound"
+      claim: "Sec. III.C: detector multiphoton bound"
+      status: "formalized"
+    - decl_or_module: "zalm_memory_limited_sqrt_eta"
+      claim: "Eq. (16), App. F.1: memory-limited p_success → √η/(2−√η) ≈ √η/2"
+      status: "formalized (exact version of the approximation)"
+    - decl_or_module: "zalm_rate_large_k_limit"
+      claim: "Sec. VI, Eqs. (16)–(18): large-k rate limit"
+      status: "formalized"
+
+fidelity:
+  divergences: "See README.md, Formalization Notes"
+
+review:
+  status: "agent-reviewed"

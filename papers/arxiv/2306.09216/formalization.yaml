@@ -1,0 +1,105 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/mathlib-initiative/formalization.yaml/main/schema/formalization.schema.json
+# Modeled on google-deepmind/formal-papers per-paper metadata (v0.4).
+
+version: "v0.4"
+
+project:
+  name: "arxiv-2306.09216"
+  description: "Lean 4 formalization of selected results of \"Scalable Quantum Networks: Congestion-Free Hierarchical Entanglement Routing with Error Correction\" (arXiv:2306.09216v2)."
+  authors:
+    - "Dirk Englund (collection maintainer)"
+  license: "Apache-2.0"
+  lean_library: "Arxiv2306_09216"
+
+sources:
+  - title: "Scalable Quantum Networks: Congestion-Free Hierarchical Entanglement Routing with Error Correction"
+    authors:
+      - "Hyeongrak Choi"
+      - "Marc G. Davis"
+      - "Álvaro G. Iñesta"
+      - "Dirk R. Englund"
+    id: "https://arxiv.org/abs/2306.09216v2"
+    type: "article"
+    relationship: "formalizes"
+    license: "arXiv non-exclusive distribution license 1.0"
+    license_url: "https://arxiv.org/licenses/nonexclusive-distrib/1.0/"
+    author_endorsement: "author-maintained"
+    year: 2023
+    url: "https://arxiv.org/abs/2306.09216v2"
+    source_category: "arxiv"
+    arxiv: "2306.09216"
+    arxiv_version: "v2"
+    submitted_date: "2023-06-15"
+
+classification:
+  arxiv:
+    - "quant-ph"
+
+related_formalizations:
+  - id: "https://github.com/Englund-Garage/qtn-2306-09216-lean"
+    relationship: "imported-from"
+    commit: "bf7cd2bff8f9f016eef0e97830dee8187a4a56b7"
+  - id: "https://github.com/leanprover-community/mathlib4"
+    relationship: "builds-on"
+    rev: "v4.35.0 (56a005855ea17e0b0958f73ec801ae140b0a1679)"
+
+toolchain:
+  lean: "leanprover/lean4:v4.35.0"
+  mathlib: "56a005855ea17e0b0958f73ec801ae140b0a1679"
+
+automation:
+  methods:
+    - method: "agent-assisted"
+      notes: "AI-agent drafted; human-directed; kernel-checked"
+
+status:
+  axioms:
+    - "propext"
+    - "Classical.choice"
+    - "Quot.sound"
+  sorry_count: 0
+  sorry_in_definitions: 0
+  native_decide: false
+  project_local_axioms: 0
+  claims:
+    - decl_or_module: "Swaps"
+      claim: "Claims 1–4: swap counts, Eqs. 1–4"
+      status: "formalized"
+    - decl_or_module: "Scaling"
+      claim: "Claims 5–9: asymptotics, sublinear overhead iff a_k < k, App. C bound"
+      status: "formalized"
+    - decl_or_module: "Appendix"
+      claim: "Claims 10–13: App. D Eq. 8, App. E sum bound, App. B probabilities (printed branch formula inexact)"
+      status: "formalized"
+    - decl_or_module: "Overhead"
+      claim: "Claim 14: O(N^{log_k a} log_k N) overhead with matching lower bound"
+      status: "formalized"
+    - decl_or_module: "Constants"
+      claim: "Claims 15–16: dense overhead and Eq. 7 constants (paper's ≲19t taken as model input)"
+      status: "formalized (in the stated model)"
+    - decl_or_module: "Nested, CoverOpt"
+      claim: "Claim 19: App. D Eqs. 9–14 (Eq. 14 exponent finding)"
+      status: "formalized"
+    - decl_or_module: "Lerch, LerchCont"
+      claim: "Claim 20: App. E Lerch closed form incl. analytic continuation"
+      status: "formalized"
+    - claim_number: 17
+      claim: "App. A congestion (0.115 N_e², 1.832 N_e)"
+      module: "Congestion"
+      status: "partial"
+      notes: "Proved: expected count C(N_e,2)·p, quadratic scaling, fit consistency |25/216−0.115|<0.001. Missing: derivation of p = 25/108 (quoted from the literature) and the Monte-Carlo per-node fits."
+    - claim_number: 18
+      claim: "App. C disk-covering a_k values"
+      module: "Covering"
+      status: "partial"
+      notes: "Proved: 4 unit disks cover the radius-√2 disk, tightness of that configuration, square-lattice a₄ = 2. Missing: optimality of √2 over all 4-disk configurations and the other a_k literature values."
+    - claim_number: 21
+      claim: "Sec. V simulations / figures"
+      status: "not-formalizable"
+      notes: "Monte-Carlo / numerical simulation outputs; empirical data, not theorems."
+
+fidelity:
+  divergences: "See README.md, Formalization Notes"
+
+review:
+  status: "agent-reviewed"
