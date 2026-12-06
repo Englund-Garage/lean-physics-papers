@@ -1,0 +1,91 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/mathlib-initiative/formalization.yaml/main/schema/formalization.schema.json
+# Modeled on google-deepmind/formal-papers per-paper metadata (v0.4).
+
+version: "v0.4"
+
+project:
+  name: "arxiv-2606.29687"
+  description: "Lean 4 formalization of the machine-verified proof of the Farhi-Goldstone-Gutmann (FGG) QAOA ring-of-disagrees conjecture (arXiv:2606.29687v1)."
+  authors:
+    - "Dirk Englund (collection maintainer)"
+  license: "Apache-2.0"
+  lean_library: "Arxiv2606_29687"
+
+sources:
+  - title: "A Machine-Verified Proof of a Quantum-Optimization Conjecture"
+    authors:
+      - "Uri Kol"
+      - "Maor Ben-Shahar"
+      - "Kfir Sulimany"
+      - "Dirk Englund"
+    id: "https://arxiv.org/abs/2606.29687v1"
+    type: "article"
+    relationship: "formalizes"
+    license: "CC-BY-4.0"
+    license_url: "https://creativecommons.org/licenses/by/4.0/"
+    author_endorsement: "author-maintained"
+    year: 2026
+    url: "https://arxiv.org/abs/2606.29687v1"
+    source_category: "arxiv"
+    arxiv: "2606.29687"
+    arxiv_version: "v1"
+    submitted_date: "2026-06-29"
+
+classification:
+  arxiv:
+    - "quant-ph"
+
+related_formalizations:
+  - id: "https://github.com/Englund-Garage/foundation-ax"
+    relationship: "builds-on"
+    notes: "QITFoundation: Lean library of quantum postulates and operator layers, built on AxQMLib"
+  - id: "https://github.com/Englund-Garage/axqm-pin-v4350"
+    relationship: "builds-on"
+    notes: "AxQMLib: quantum postulates (Nielsen and Chuang) as Lean structures, Apache-2.0"
+  - id: "https://github.com/leanprover-community/mathlib4"
+    relationship: "builds-on"
+    rev: "8b36beaa"
+
+toolchain:
+  lean: "leanprover/lean4:v4.36.0"
+  mathlib: "8b36beaa"
+
+automation:
+  methods:
+    - method: "agent-assisted"
+      notes: "AI-agent drafted; human-directed; kernel-checked"
+
+status:
+  axioms:
+    - "propext"
+    - "Classical.choice"
+    - "Quot.sound"
+  sorry_count: 0
+  sorry_in_definitions: 0
+  native_decide: false
+  project_local_axioms: 0
+  claims:
+    - decl_or_module: "P2606_29687.fgg_conjecture"
+      claim: "Conjecture 1 / Eq. (1),(4): max over angles of the QAOA approximation ratio is (2p+1)/(2p+2) for n even, 2p+2 <= n"
+      status: "formalized"
+    - decl_or_module: "P2606_29687.approxRatio_eq_one_sub_residualEnergy"
+      claim: "Eq. (3): approximation ratio = 1 - residual energy"
+      status: "formalized"
+    - decl_or_module: "P2606_29687.qaoaState_eq_toPure"
+      claim: "Eq. (2): depth-p QAOA state as a circuit of unitary layers (Postulate 2)"
+      status: "formalized"
+    - decl_or_module: "P2606_29687.costHamiltonian_isHermitian"
+      claim: "Eq. (5): cost Hamiltonian is an observable"
+      status: "formalized"
+    - decl_or_module: "approxRatio"
+      claim: "Eq. (5) text: spectrum of H_C is [-n, n] (used as normalization, not derived)"
+      status: "partial"
+    - decl_or_module: "(not formalized)"
+      claim: "DLA dimension O(p) and Jordan-Wigner so(2n) closure (p. 4)"
+      status: "not formalized"
+
+fidelity:
+  divergences: "See README.md, Formalization Notes"
+
+review:
+  status: "agent-reviewed"

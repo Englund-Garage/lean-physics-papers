@@ -1,0 +1,255 @@
+diff -ru /workspace/qp-papers/src/QuantumOptimization/QuantumOptimization/QAOA/IsingChain/Achievability/BlochBridge.lean QuantumOptimization/QAOA/IsingChain/Achievability/BlochBridge.lean
+--- /workspace/qp-papers/src/QuantumOptimization/QuantumOptimization/QAOA/IsingChain/Achievability/BlochBridge.lean	2026-11-30 13:44:27.714935477 -0500
++++ QuantumOptimization/QAOA/IsingChain/Achievability/BlochBridge.lean	2026-11-30 14:07:38.404694708 -0500
+@@ -2,6 +2,10 @@
+ import Mathlib.Analysis.SpecialFunctions.Trigonometric.Basic
+ import QuantumOptimization.QAOA.IsingChain.JordanWigner.Decomposition.Geometry
+ 
++-- v4.35.0 port: compatibility switches, as in the AxQM v4.35.0 port.
++set_option backward.isDefEq.respectTransparency false
++set_option backward.isDefEq.respectTransparency.types false
++
+ /-!
+ # SU(2) → SO(3) Bloch bridge — concrete `2×2` circuits onto the Rodrigues `tauVec`
+ 
+diff -ru /workspace/qp-papers/src/QuantumOptimization/QuantumOptimization/QAOA/IsingChain/Achievability/ComplementRoots.lean QuantumOptimization/QAOA/IsingChain/Achievability/ComplementRoots.lean
+--- /workspace/qp-papers/src/QuantumOptimization/QuantumOptimization/QAOA/IsingChain/Achievability/ComplementRoots.lean	2026-11-30 13:44:27.714935477 -0500
++++ QuantumOptimization/QAOA/IsingChain/Achievability/ComplementRoots.lean	2026-11-30 14:09:20.195652361 -0500
+@@ -5,6 +5,7 @@
+ import Mathlib.Algebra.Polynomial.Roots
+ import Mathlib.Analysis.SpecialFunctions.Complex.Circle
+ import Mathlib.Tactic.LinearCombination
++import Mathlib.Analysis.Complex.Polynomial.Basic
+ import QuantumOptimization.QAOA.IsingChain.Achievability.AlternatingPoly
+ import QuantumOptimization.QAOA.IsingChain.Achievability.RootSplit
+ import QuantumOptimization.QAOA.IsingChain.Achievability.Su2Class
+@@ -818,12 +819,12 @@
+         · -- a = ζ: first if (a=ζ) true, second if (a=ζ⁻¹) false
+           rw [Multiset.count_cons, Multiset.count_cons, Multiset.count_zero,
+             if_pos rfl, if_neg (fun h => hζinvne h.symm)]
+-          simpa using Multiset.count_pos.mpr hζS
++          simpa using Nat.succ_le_of_lt (Multiset.count_pos.mpr hζS)
+         · rcases eq_or_ne a ζ⁻¹ with rfl | hne2
+           · -- a = ζ⁻¹: first if (a=ζ) false, second if (a=ζ⁻¹) true
+             rw [Multiset.count_cons, Multiset.count_cons, Multiset.count_zero,
+               if_neg hne, if_pos rfl]
+-            simpa using Multiset.count_pos.mpr hζinvS
++            simpa using Nat.succ_le_of_lt (Multiset.count_pos.mpr hζinvS)
+           · rw [Multiset.count_cons, Multiset.count_cons, Multiset.count_zero,
+               if_neg hne, if_neg hne2]; omega
+       set S' := S - ((ζ : ℂ) ::ₘ ζ⁻¹ ::ₘ 0) with hS'def
+diff -ru /workspace/qp-papers/src/QuantumOptimization/QuantumOptimization/QAOA/IsingChain/Achievability/Factorization.lean QuantumOptimization/QAOA/IsingChain/Achievability/Factorization.lean
+--- /workspace/qp-papers/src/QuantumOptimization/QuantumOptimization/QAOA/IsingChain/Achievability/Factorization.lean	2026-11-30 13:44:27.714935477 -0500
++++ QuantumOptimization/QAOA/IsingChain/Achievability/Factorization.lean	2026-11-30 14:09:20.195652361 -0500
+@@ -95,7 +95,7 @@
+     Complex.normSq (a.coeff L) = Complex.normSq (b.coeff L) := by
+   -- Take the coefficient at `2L` of the unitarity identity.
+   have hcoeff := congrArg (fun p => p.coeff (2 * L)) h.unitarity
+-  simp only at hcoeff
++  try simp only at hcoeff
+   rw [coeff_add,
+     coeff_mul_two_mul L a (Cstar L a) h.degA (Cstar_natDegree_le L a h.degA),
+     coeff_mul_two_mul L b (Cstar L b) h.degB (Cstar_natDegree_le L b h.degB),
+@@ -588,7 +588,7 @@
+       coeff_eq_zero_of_natDegree_lt (by omega : a.natDegree < L+2),
+       Polynomial.coeff_C_mul, Polynomial.coeff_C_mul, Cstar_coeff, Cstar_coeff,
+       revAt_le (le_refl (L+1)), Nat.sub_self, revAt_eq_self_of_lt (by omega : L+1 < L+2),
+-      coeff_eq_zero_of_natDegree_lt (by omega : b.natDegree < L+2), map_zero, mul_zero,
++      coeff_eq_zero_of_natDegree_lt (by omega : b.natDegree < L+2), map_zero (starRingEnd ℂ), mul_zero,
+       hanti0, map_neg, mul_neg, hphase]; ring
+ 
+ /-- `comboB`'s top coefficient vanishes. -/
+@@ -602,7 +602,7 @@
+       coeff_eq_zero_of_natDegree_lt (by omega : b.natDegree < L+2),
+       Polynomial.coeff_C_mul, Polynomial.coeff_C_mul, Cstar_coeff, Cstar_coeff,
+       revAt_le (le_refl (L+1)), Nat.sub_self, revAt_eq_self_of_lt (by omega : L+1 < L+2),
+-      coeff_eq_zero_of_natDegree_lt (by omega : a.natDegree < L+2), map_zero, mul_zero,
++      coeff_eq_zero_of_natDegree_lt (by omega : a.natDegree < L+2), map_zero (starRingEnd ℂ), mul_zero,
+       hpa0, hphase2]; ring
+ 
+ /-- `comboA` is palindromic at degree `L+2` (so the peel stays in the class). -/
+diff -ru /workspace/qp-papers/src/QuantumOptimization/QuantumOptimization/QAOA/IsingChain/Achievability/RootSplit.lean QuantumOptimization/QAOA/IsingChain/Achievability/RootSplit.lean
+--- /workspace/qp-papers/src/QuantumOptimization/QuantumOptimization/QAOA/IsingChain/Achievability/RootSplit.lean	2026-11-30 13:44:27.718935436 -0500
++++ QuantumOptimization/QAOA/IsingChain/Achievability/RootSplit.lean	2026-11-30 14:03:01.095534375 -0500
+@@ -265,7 +265,9 @@
+     (hRC : S.filter (fun ζ => ζ.im = 0 ∨ ‖ζ‖ = 1) = {(-1 : ℂ), -1}) :
+     ∃ S₀ : Multiset ℂ, S₀.map (·⁻¹) = S₀ ∧ S = S₀ + S₀.map (starRingEnd ℂ) := by
+   -- align the `DecidablePred` instance of `hRC` with the one used by `AxisP`'s filter.
+-  have hRC' : S.filter AxisP = {(-1 : ℂ), -1} := by convert hRC using 2
++  have hRC' : S.filter AxisP = {(-1 : ℂ), -1} := by
++    convert hRC using 2
++    first | exact Iff.rfl | simp [AxisP]
+   refine exists_conj_split_aux S h0 (fun ζ => ?_) (fun ζ => ?_) hRC'
+   · have key := Multiset.count_map_eq_count' (starRingEnd ℂ) S (starRingEnd ℂ).injective ζ
+     rwa [hconj] at key
+diff -ru /workspace/qp-papers/src/QuantumOptimization/QuantumOptimization/QAOA/IsingChain/JordanWigner/Decomposition/ExpReduction.lean QuantumOptimization/QAOA/IsingChain/JordanWigner/Decomposition/ExpReduction.lean
+--- /workspace/qp-papers/src/QuantumOptimization/QuantumOptimization/QAOA/IsingChain/JordanWigner/Decomposition/ExpReduction.lean	2026-11-30 13:44:27.718935436 -0500
++++ QuantumOptimization/QAOA/IsingChain/JordanWigner/Decomposition/ExpReduction.lean	2026-11-30 14:09:02.815830332 -0500
+@@ -1,5 +1,9 @@
+ import QuantumOptimization.QAOA.IsingChain.JordanWigner.Decomposition.Preservation
+ 
++-- v4.35.0 port: compatibility switches, as in the AxQM v4.35.0 port.
++set_option backward.isDefEq.respectTransparency false
++set_option backward.isDefEq.respectTransparency.types false
++
+ /-!
+ # Exp-Conjugation Reduction — magnetization base case + per-mode `exp` conjugation
+ 
+diff -ru /workspace/qp-papers/src/QuantumOptimization/QuantumOptimization/QAOA/IsingChain/JordanWigner/Decomposition/Preservation.lean QuantumOptimization/QAOA/IsingChain/JordanWigner/Decomposition/Preservation.lean
+--- /workspace/qp-papers/src/QuantumOptimization/QuantumOptimization/QAOA/IsingChain/JordanWigner/Decomposition/Preservation.lean	2026-11-30 13:44:27.718935436 -0500
++++ QuantumOptimization/QAOA/IsingChain/JordanWigner/Decomposition/Preservation.lean	2026-11-30 14:07:38.404694708 -0500
+@@ -1,5 +1,9 @@
+ import QuantumOptimization.QAOA.IsingChain.JordanWigner.Decomposition.CommuteSuite
+ 
++-- v4.35.0 port: compatibility switches, as in the AxQM v4.35.0 port.
++set_option backward.isDefEq.respectTransparency false
++set_option backward.isDefEq.respectTransparency.types false
++
+ /-!
+ # Active-Subspace Preservation — `psiTilde_inActiveSubspace`
+ 
+diff -ru /workspace/qp-papers/src/QuantumOptimization/QuantumOptimization/QAOA/IsingChain/JordanWigner/MomentumModes/ParityIdentity.lean QuantumOptimization/QAOA/IsingChain/JordanWigner/MomentumModes/ParityIdentity.lean
+--- /workspace/qp-papers/src/QuantumOptimization/QuantumOptimization/QAOA/IsingChain/JordanWigner/MomentumModes/ParityIdentity.lean	2026-11-30 13:44:27.718935436 -0500
++++ QuantumOptimization/QAOA/IsingChain/JordanWigner/MomentumModes/ParityIdentity.lean	2026-11-30 14:06:06.261638260 -0500
+@@ -3,6 +3,10 @@
+ import QuantumOptimization.QAOA.IsingChain.JordanWigner.MomentumModes.ActiveSubspace
+ import QuantumOptimization.QAOA.IsingChain.JordanWigner.MomentumModes.FourierCollection
+ 
++-- v4.35.0 port: compatibility switches, as in the AxQM v4.35.0 port.
++set_option backward.isDefEq.respectTransparency false
++set_option backward.isDefEq.respectTransparency.types false
++
+ /-!
+ # Momentum Modes (Parity Identity) — the parity/Bogoliubov identity and even-parity on the active subspace
+ 
+diff -ru /workspace/qp-papers/src/QuantumOptimization/QuantumOptimization/QAOA/IsingChain/JordanWigner/PseudospinDynamics/Dynamics.lean QuantumOptimization/QAOA/IsingChain/JordanWigner/PseudospinDynamics/Dynamics.lean
+--- /workspace/qp-papers/src/QuantumOptimization/QuantumOptimization/QAOA/IsingChain/JordanWigner/PseudospinDynamics/Dynamics.lean	2026-11-30 13:44:27.722935395 -0500
++++ QuantumOptimization/QAOA/IsingChain/JordanWigner/PseudospinDynamics/Dynamics.lean	2026-11-30 14:06:06.261638260 -0500
+@@ -1,6 +1,10 @@
+ import QuantumOptimization.QAOA.IsingChain.JordanWigner.PseudospinDynamics.PseudospinAlgebra
+ import QuantumOptimization.QAOA.IsingChain.JordanWigner.PseudospinDynamics.Rodrigues
+ 
++-- v4.35.0 port: compatibility switches, as in the AxQM v4.35.0 port.
++set_option backward.isDefEq.respectTransparency false
++set_option backward.isDefEq.respectTransparency.types false
++
+ /-!
+ # Pseudospin Dynamics — exp→SO(3) homomorphism, QAOA layers as rotations
+ 
+diff -ru /workspace/qp-papers/src/QuantumOptimization/QuantumOptimization/QAOA/IsingChain/JordanWigner/Transformation/HamiltonianImage.lean QuantumOptimization/QAOA/IsingChain/JordanWigner/Transformation/HamiltonianImage.lean
+--- /workspace/qp-papers/src/QuantumOptimization/QuantumOptimization/QAOA/IsingChain/JordanWigner/Transformation/HamiltonianImage.lean	2026-11-30 13:44:27.722935395 -0500
++++ QuantumOptimization/QAOA/IsingChain/JordanWigner/Transformation/HamiltonianImage.lean	2026-11-30 14:06:06.257638301 -0500
+@@ -1,5 +1,9 @@
+ import QuantumOptimization.QAOA.IsingChain.JordanWigner.Transformation.Operators
+ 
++-- v4.35.0 port: compatibility switches, as in the AxQM v4.35.0 port.
++set_option backward.isDefEq.respectTransparency false
++set_option backward.isDefEq.respectTransparency.types false
++
+ /-!
+ # Jordan–Wigner Image of the Reduced Hamiltonians — mixer image, body/wrap bond bilinears, even-parity cost image
+ 
+diff -ru /workspace/qp-papers/src/QuantumOptimization/QuantumOptimization/QAOA/IsingChain/UpperBound/ABCInvariance.lean QuantumOptimization/QAOA/IsingChain/UpperBound/ABCInvariance.lean
+--- /workspace/qp-papers/src/QuantumOptimization/QuantumOptimization/QAOA/IsingChain/UpperBound/ABCInvariance.lean	2026-11-30 13:44:27.722935395 -0500
++++ QuantumOptimization/QAOA/IsingChain/UpperBound/ABCInvariance.lean	2026-11-30 14:05:18.026132195 -0500
+@@ -573,7 +573,7 @@
+   -- hexp_conj : exp(α • Hop) = U† * exp(α • Hop) * U.
+   -- Multiply both sides on the left by U.
+   have hkey := congrArg ((U : Qubits.NQubitOp N) * ·) hexp_conj
+-  simp only at hkey
++  try simp only at hkey
+   rw [hkey]
+   rw [← Matrix.mul_assoc, ← Matrix.mul_assoc, U.unitary_right, Matrix.one_mul]
+ 
+diff -ru /workspace/qp-papers/src/QuantumOptimization/QuantumOptimization/QAOA/IsingChain/UpperBound/LightCone/CanonicalMatching.lean QuantumOptimization/QAOA/IsingChain/UpperBound/LightCone/CanonicalMatching.lean
+--- /workspace/qp-papers/src/QuantumOptimization/QuantumOptimization/QAOA/IsingChain/UpperBound/LightCone/CanonicalMatching.lean	2026-11-30 13:44:27.722935395 -0500
++++ QuantumOptimization/QAOA/IsingChain/UpperBound/LightCone/CanonicalMatching.lean	2026-11-30 14:07:14.104943540 -0500
+@@ -4,6 +4,10 @@
+ import QuantumOptimization.QAOA.IsingChain.UpperBound.LightCone.NestedWindow
+ import QuantumOptimization.QAOA.IsingChain.UpperBound.LightCone.NoncommProdBlock
+ 
++-- v4.35.0 port: compatibility switches, as in the AxQM v4.35.0 port.
++set_option backward.isDefEq.respectTransparency false
++set_option backward.isDefEq.respectTransparency.types false
++
+ /-!
+ # Canonical Light-Cone Matching — `LightconeStructuralMatching` inhabitant at an interior bond
+ 
+diff -ru /workspace/qp-papers/src/QuantumOptimization/QuantumOptimization/QAOA/IsingChain/UpperBound/LightCone/FGGClosure.lean QuantumOptimization/QAOA/IsingChain/UpperBound/LightCone/FGGClosure.lean
+--- /workspace/qp-papers/src/QuantumOptimization/QuantumOptimization/QAOA/IsingChain/UpperBound/LightCone/FGGClosure.lean	2026-11-30 13:44:27.722935395 -0500
++++ QuantumOptimization/QAOA/IsingChain/UpperBound/LightCone/FGGClosure.lean	2026-11-30 14:05:18.026132195 -0500
+@@ -1684,7 +1684,10 @@
+     (P : ℕ) (γ β : Fin P → ℝ) :
+     tensorSupportedOn (expand_by_n P S) (qaoaConjugate P γ β O) := by
+   induction P with
+-  | zero => simpa using hO
++  | zero =>
++    first
++      | exact hO
++      | simpa [expand_by_n, qaoaConjugate] using hO
+   | succ P ih =>
+     -- Inductive step: apply one_layer_conj to the (P)-conjugated O.
+     have hprev := ih (fun i => γ i.castSucc) (fun i => β i.castSucc)
+diff -ru /workspace/qp-papers/src/QuantumOptimization/QuantumOptimization/QAOA/IsingChain/UpperBound/LightCone/NoncommProdBlock.lean QuantumOptimization/QAOA/IsingChain/UpperBound/LightCone/NoncommProdBlock.lean
+--- /workspace/qp-papers/src/QuantumOptimization/QuantumOptimization/QAOA/IsingChain/UpperBound/LightCone/NoncommProdBlock.lean	2026-11-30 13:44:27.722935395 -0500
++++ QuantumOptimization/QAOA/IsingChain/UpperBound/LightCone/NoncommProdBlock.lean	2026-11-30 14:06:06.265638219 -0500
+@@ -1,6 +1,10 @@
+ import QuantumOptimization.QAOA.IsingChain.UpperBound.LightCone.LayerBlockMatch
+ import QuantumOptimization.QAOA.IsingChain.UpperBound.LightCone.FGGClosure
+ 
++-- v4.35.0 port: compatibility switches, as in the AxQM v4.35.0 port.
++set_option backward.isDefEq.respectTransparency false
++set_option backward.isDefEq.respectTransparency.types false
++
+ /-!
+ # NoncommProd Block Calculus — `windowBlock` of a `noncommProd`, cross-dimension generator block-match
+ 
+diff -ru /workspace/qp-papers/src/QuantumOptimization/QuantumOptimization/QAOA/IsingChain/UpperBound/LightCone/StateInvariance.lean QuantumOptimization/QAOA/IsingChain/UpperBound/LightCone/StateInvariance.lean
+--- /workspace/qp-papers/src/QuantumOptimization/QuantumOptimization/QAOA/IsingChain/UpperBound/LightCone/StateInvariance.lean	2026-11-30 13:44:27.726935354 -0500
++++ QuantumOptimization/QAOA/IsingChain/UpperBound/LightCone/StateInvariance.lean	2026-11-30 14:05:18.026132195 -0500
+@@ -253,7 +253,7 @@
+       (U : Qubits.NQubitOp N) at hexp_conj
+   rw [hUHsmul] at hexp_conj
+   have hkey := congrArg ((U : Qubits.NQubitOp N) * ·) hexp_conj
+-  simp only at hkey
++  try simp only at hkey
+   rw [hkey]
+   rw [← Matrix.mul_assoc, ← Matrix.mul_assoc, U.unitary_right, Matrix.one_mul]
+ 
+diff -ru /workspace/qp-papers/src/QuantumOptimization/QuantumOptimization/QAOA/IsingChain/UpperBound/LightCone/WindowBlock.lean QuantumOptimization/QAOA/IsingChain/UpperBound/LightCone/WindowBlock.lean
+--- /workspace/qp-papers/src/QuantumOptimization/QuantumOptimization/QAOA/IsingChain/UpperBound/LightCone/WindowBlock.lean	2026-11-30 13:44:27.726935354 -0500
++++ QuantumOptimization/QAOA/IsingChain/UpperBound/LightCone/WindowBlock.lean	2026-11-30 14:06:06.265638219 -0500
+@@ -1,6 +1,10 @@
+ import QuantumOptimization.QAOA.IsingChain.UpperBound.LightCone.StructuralIdentification
+ import QuantumOptimization.QAOA.IsingChain.UpperBound.LightCone.PlusStateFactorization
+ 
++-- v4.35.0 port: compatibility switches, as in the AxQM v4.35.0 port.
++set_option backward.isDefEq.respectTransparency false
++set_option backward.isDefEq.respectTransparency.types false
++
+ /-!
+ # Window-Block Extraction — `windowBlock` of a tensor-supported operator, block ring calculus
+ 
+diff -ru /workspace/qp-papers/src/QuantumOptimization/QuantumOptimization/QAOA/IsingChain/UpperBound/ReducedChain.lean QuantumOptimization/QAOA/IsingChain/UpperBound/ReducedChain.lean
+--- /workspace/qp-papers/src/QuantumOptimization/QuantumOptimization/QAOA/IsingChain/UpperBound/ReducedChain.lean	2026-11-30 13:44:27.726935354 -0500
++++ QuantumOptimization/QAOA/IsingChain/UpperBound/ReducedChain.lean	2026-11-30 14:02:47.215676506 -0500
+@@ -266,7 +266,7 @@
+ two factors act on different sites (`k ≠ nextSite k` for `n ≥ 2`) and are
+ diagonal in the computational basis, so they commute; the product of two
+ commuting Hermitian operators is Hermitian. -/
+-private theorem chainPairInteraction_isHermitian {n : ℕ} (k : Fin n) :
++theorem chainPairInteraction_isHermitian {n : ℕ} (k : Fin n) :
+     (IsingModel.chainPairInteraction k).IsHermitian := by
+   unfold IsingModel.chainPairInteraction
+   rw [Matrix.IsHermitian, Matrix.conjTranspose_mul,
+diff -ru /workspace/qp-papers/src/QuantumOptimization/QuantumOptimization/Quantum/TensorProducts/PartialTrace.lean QuantumOptimization/Quantum/TensorProducts/PartialTrace.lean
+--- /workspace/qp-papers/src/QuantumOptimization/QuantumOptimization/Quantum/TensorProducts/PartialTrace.lean	2026-11-30 13:44:27.730935313 -0500
++++ QuantumOptimization/Quantum/TensorProducts/PartialTrace.lean	2026-11-30 14:03:01.095534375 -0500
+@@ -61,7 +61,6 @@
+   rw [← Finset.sum_mul_sum]
+   -- Step 4: Unfold (A * ψ).vec and (B * φ).vec to match
+   simp only [HMul.hMul, Matrix.mulVec, dotProduct]
+-  rfl
+ 
+ -- ============================================================================
+ -- Helper Lemmas for Cleaner Proofs

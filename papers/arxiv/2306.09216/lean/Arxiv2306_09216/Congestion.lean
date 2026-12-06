@@ -21,7 +21,7 @@ theorem expected_count {Ω : Type*} [MeasurableSpace Ω] (μ : Measure Ω) [IsPr
     (hp : ∀ s ∈ (Finset.univ : Finset (Fin N)).powersetCard 2, μ.real (E s) = p) :
     ∫ ω, ∑ s ∈ (Finset.univ : Finset (Fin N)).powersetCard 2, (E s).indicator 1 ω ∂μ
       = (N.choose 2 : ℝ) * p := by
-  have hsum := integral_finset_sum (μ := μ) ((Finset.univ : Finset (Fin N)).powersetCard 2)
+  have hsum := integral_finsetSum (μ := μ) ((Finset.univ : Finset (Fin N)).powersetCard 2)
     (f := fun s => (E s).indicator (1 : Ω → ℝ))
     (fun s _ => ((integrable_const (1 : ℝ)).indicator (hE s) : Integrable ((E s).indicator (1 : Ω → ℝ)) μ))
   rw [hsum]

@@ -1,0 +1,97 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/mathlib-initiative/formalization.yaml/main/schema/formalization.schema.json
+# Modeled on google-deepmind/formal-papers per-paper metadata (v0.4).
+
+version: "v0.4"
+
+project:
+  name: "arxiv-2009.13029"
+  description: "Lean 4 formalization of the coupled-mode theory of THz second-harmonic generation in extreme-confinement cavities (arXiv:2009.13029v4), with two printed-equation sign errors found."
+  authors:
+    - "Dirk Englund (collection maintainer)"
+  license: "Apache-2.0"
+  lean_library: "Arxiv2009_13029"
+
+sources:
+  - title: "Terahertz Light Sources by Electronic-Oscillator-Driven Second Harmonic Generation in Extreme-Confinement Cavities"
+    authors:
+      - "Lamia Ateshian"
+      - "Hyeongrak Choi"
+      - "Mikkel Heuck"
+      - "Dirk Englund"
+    id: "https://arxiv.org/abs/2009.13029v4"
+    type: "article"
+    relationship: "formalizes"
+    license: "CC-BY-4.0"
+    license_url: "https://creativecommons.org/licenses/by/4.0/"
+    author_endorsement: "author-maintained"
+    year: 2020
+    url: "https://arxiv.org/abs/2009.13029v4"
+    source_category: "arxiv"
+    arxiv: "2009.13029"
+    arxiv_version: "v4"
+    submitted_date: "2020-09-28"
+
+classification:
+  arxiv:
+    - "physics.optics"
+
+related_formalizations:
+  - id: "https://github.com/Englund-Garage/foundation-ax"
+    relationship: "builds-on"
+    notes: "QITFoundation: Lean library of quantum postulates and operator layers, built on AxQMLib"
+  - id: "https://github.com/Englund-Garage/axqm-pin-v4350"
+    relationship: "builds-on"
+    notes: "AxQMLib: quantum postulates (Nielsen and Chuang) as Lean structures, Apache-2.0"
+  - id: "https://github.com/leanprover-community/mathlib4"
+    relationship: "builds-on"
+    rev: "8b36beaa"
+
+toolchain:
+  lean: "leanprover/lean4:v4.36.0"
+  mathlib: "8b36beaa"
+
+automation:
+  methods:
+    - method: "agent-assisted"
+      notes: "AI-agent drafted; human-directed; kernel-checked"
+
+status:
+  axioms:
+    - "propext"
+    - "Classical.choice"
+    - "Quot.sound"
+  sorry_count: 0
+  sorry_in_definitions: 0
+  native_decide: false
+  project_local_axioms: 0
+  claims:
+    - decl_or_module: "P2009_13029.PSHG_eq_alpha"
+      claim: "(S7): P_SHG in terms of the pump-mode amplitude"
+      status: "formalized"
+    - decl_or_module: "P2009_13029.ηSHG_eq"
+      claim: "Main Eq. (1), (S9)/(S10): eta_SHG = 64/(hbar omega_a^4) |g|^2 Q_a^2 Q_b eta_c"
+      status: "formalized"
+    - decl_or_module: "P2009_13029.PSHG_le_resonant"
+      claim: "Output power is maximized at delta_a = delta_b = 0"
+      status: "formalized"
+    - decl_or_module: "P2009_13029.crit_a"
+      claim: "Critical coupling maximizes non-depleted conversion efficiency"
+      status: "formalized"
+    - decl_or_module: "P2009_13029.ηSHG_scale"
+      claim: "eta_SHG scales as omega_a^2 at fixed material and Q parameters"
+      status: "conditional"
+    - decl_or_module: "(S6) steady state of the pump mode"
+      claim: "alpha_a printed with the wrong overall sign"
+      status: "false as printed"
+    - decl_or_module: "(S5c) reflected pump"
+      claim: "phase convention inconsistent with the drive in (S5a)"
+      status: "false as printed"
+    - decl_or_module: "(S4) Langevin damping and noise"
+      claim: "bath is not formalized; damping is a named hypothesis"
+      status: "not formalized"
+
+fidelity:
+  divergences: "See README.md, Formalization Notes"
+
+review:
+  status: "agent-reviewed"

@@ -2,7 +2,7 @@
 
 - [ ] CI green on `main` (hygiene, build, axiom audit, audit-vs-yaml).
 - [ ] Only arXiv-posted papers in `papers/arxiv/`; nothing unpublished in the tree or history.
-- [ ] `lake-manifest.json` lists Mathlib and its upstream dependencies only (no private packages).
+- [ ] `lake-manifest.json` lists only public packages: Mathlib and its dependencies, foundation-ax, AxQMLib.
 - [ ] Secret scan of tree and full history clean (tokens, keys, internal hostnames, local paths).
 - [ ] Each `formalization.yaml` axiom list equals the audit output; partial and not-formalizable
       claims are listed, not hidden.
