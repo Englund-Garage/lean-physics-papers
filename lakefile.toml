@@ -1,9 +1,9 @@
 name = "lean_physics_papers"
-version = "0.1.0"
-defaultTargets = ["Arxiv2005_01852", "Arxiv2206_03670", "Arxiv2306_09216"]
+version = "0.2.0"
+defaultTargets = ["Arxiv2005_01852", "Arxiv2206_03670", "Arxiv2306_09216", "Arxiv2606_29687", "Arxiv2009_13029"]
 
 # One lean_lib per formalized paper (srcDir = papers/arxiv/<id>/lean), plus a root
-# library that imports all of them. Shared toolchain pin: Lean v4.35.0 + Mathlib v4.35.0.
+# library that imports all of them. Toolchain: Lean v4.36.0; Mathlib comes from AxQMLib (via foundation-ax).
 [leanOptions]
 pp.unicode.fun = true
 autoImplicit = false
@@ -12,10 +12,10 @@ warn.sorry = true
 weak.linter.sorryStatement = true
 
 [[require]]
-name = "mathlib"
-git = "https://github.com/leanprover-community/mathlib4.git"
-# tag v4.35.0
-rev = "56a005855ea17e0b0958f73ec801ae140b0a1679"
+name = "QITFoundation"
+git = "https://github.com/Englund-Garage/foundation-ax"
+# foundation-ax v0.1.0 (MIT); brings AxQMLib 1bc36021 and Mathlib 8b36beaa
+rev = "77c6cd1279c17054a887f93550e8ca6627dc43fc"
 
 # arXiv:2005.01852 -- Lee, Bersin, Dahlberg, Wehner, Englund (quantum router)
 [[lean_lib]]
@@ -37,3 +37,31 @@ name = "Arxiv2306_09216"
 srcDir = "papers/arxiv/2306.09216/lean"
 globs = ["Arxiv2306_09216", "Arxiv2306_09216.+"]
 roots = ["Arxiv2306_09216"]
+
+# Shared libraries for the papers below: QPPhotonics (photonics layer, MIT) and a vendored copy of
+# urikol/QuantumOptimization (Apache-2.0; see papers/shared/vendor-notes and papers/shared/PORT_NOTES.md).
+[[lean_lib]]
+name = "QPPhotonics"
+srcDir = "papers/shared/lean"
+globs = ["QPPhotonics", "QPPhotonics.+"]
+roots = ["QPPhotonics"]
+
+[[lean_lib]]
+name = "QuantumOptimization"
+srcDir = "papers/shared/lean"
+globs = ["QuantumOptimization", "QuantumOptimization.+"]
+roots = ["QuantumOptimization"]
+
+# arXiv:2606.29687 -- Kol, Ben-Shahar, Sulimany, Englund (machine-verified FGG conjecture)
+[[lean_lib]]
+name = "Arxiv2606_29687"
+srcDir = "papers/arxiv/2606.29687/lean"
+globs = ["Arxiv2606_29687", "P2606_29687", "P2606_29687.+"]
+roots = ["Arxiv2606_29687"]
+
+# arXiv:2009.13029 -- THz second-harmonic generation
+[[lean_lib]]
+name = "Arxiv2009_13029"
+srcDir = "papers/arxiv/2009.13029/lean"
+globs = ["Arxiv2009_13029", "P2009_13029", "P2009_13029.+"]
+roots = ["Arxiv2009_13029"]

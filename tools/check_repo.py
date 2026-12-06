@@ -14,6 +14,11 @@ import re, sys, pathlib, argparse
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
+# Upstream libraries a paper may import besides Mathlib: foundation-ax (QITFoundation.*) and AxQMLib
+# (AxQM.*, ToMathlib.*), whose quantum postulates are structures, not Lean axioms; plus the shared
+# in-repo libraries.
+EXTERNAL_ROOTS = ("QITFoundation", "AxQM", "ToMathlib")
+SHARED_ROOTS = ("QPPhotonics", "QuantumOptimization")
 BANNED = re.compile(r"\b(sorry|admit|native_decide|implemented_by|unsafe)\b|^\s*(private\s+)?(axiom|opaque)\s|@\[extern", re.M)
 COMMENT = re.compile(r"/-.*?-/|--[^\n]*", re.S)
 
@@ -28,8 +33,8 @@ def yaml_axioms(text):
 def main():
     ap = argparse.ArgumentParser(); ap.add_argument("--audit"); a = ap.parse_args()
     errs = []
-    if (ROOT / "lean-toolchain").read_text().strip() != "leanprover/lean4:v4.35.0":
-        errs.append("lean-toolchain is not leanprover/lean4:v4.35.0")
+    if (ROOT / "lean-toolchain").read_text().strip() != "leanprover/lean4:v4.36.0":
+        errs.append("lean-toolchain is not leanprover/lean4:v4.36.0")
     lake = (ROOT / "lakefile.toml").read_text()
     papers = sorted((ROOT / "papers" / "arxiv").iterdir())
     if not papers: errs.append("no papers")
@@ -53,8 +58,10 @@ def main():
             src = f.read_text(); code = COMMENT.sub("", src)
             for m in BANNED.finditer(code):
                 errs.append(f"{f.relative_to(ROOT)}: banned token {m.group(0).strip()!r}")
+            own = {lib} | {q.stem for q in (d / "lean").glob("*.lean")}
             for imp in re.findall(r"^import\s+(\S+)", src, re.M):
-                if not (imp.startswith("Mathlib") or imp in ("Lean", "Std") or imp.split(".")[0] == lib):
+                if not (imp.startswith("Mathlib") or imp in ("Lean", "Std") or imp.split(".")[0] in (*own, *SHARED_ROOTS)
+                        or imp.split(".")[0] in EXTERNAL_ROOTS):
                     errs.append(f"{f.relative_to(ROOT)}: disallowed import {imp}")
     if a.audit:
         log = pathlib.Path(a.audit).read_text()
