@@ -55,7 +55,7 @@ The earlier linear-cavity layer (`P2009_13029/Quantum.lean`, `QPPhotonics/{Basic
 stays: cavity scattering matrix `S = 1 + (2/D)vvᵀ` unitary → `AxQM.Evolution`, Born port
 probabilities, corrected (S5c) power balance (`power_balance_from_postulates`), ηSHG_traced.
 
-Toolchain: Lean v4.36.0, Mathlib `8b36beaa`, foundation-ax v0.1.0. Axiom audit:
+Toolchain: Lean v4.36.0, Mathlib `8b36beaa`, foundation-ax v0.2.0. Axiom audit:
 `tools/AxiomAudit.lean` (gate: 81 theorems; library sweep: 1983 declarations).
 Totals: see RECEIPT.md; 0 sorry/admit/axiom/native_decide/opaque/implemented_by; every `#print axioms`
 is exactly `[propext, Classical.choice, Quot.sound]` (machine-gated).
