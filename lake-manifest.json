@@ -7,10 +7,10 @@
    "type": "git",
    "subDir": null,
    "scope": "",
-   "rev": "77c6cd1279c17054a887f93550e8ca6627dc43fc",
+   "rev": "fa2a566aecdf80621db2e64b079cd89a330d7c75",
    "name": "QITFoundation",
    "manifestFile": "lake-manifest.json",
-   "inputRev": "77c6cd1279c17054a887f93550e8ca6627dc43fc",
+   "inputRev": "fa2a566aecdf80621db2e64b079cd89a330d7c75",
    "inherited": false,
    "configFile": "lakefile.toml"
   },

@@ -3,7 +3,7 @@
 Kol, Ben-Shahar, Sulimany, Englund (dated June 30, 2026). Source: original arXiv PDF (v1); no alphaXiv text used for any statement.
 
 Toolchain: Lean v4.36.0 and Mathlib `8b36beaa` (AxQMLib's pin). foundation-ax
-(`QITFoundation`) v0.1.0 supplies the quantum postulates (namespace `AxQM`).
+(`QITFoundation`) v0.2.0 supplies the quantum postulates (namespace `AxQM`).
 Modules: `P2606_29687/Bridge.lean` (paper layer), `QuantumOptimization/**` (vendored upstream proof,
 urikol/QuantumOptimization@2f92a179, Apache-2.0, ported v4.28 → v4.35 → v4.36; see `PORT_NOTES.md`).
 Axiom audit: `tools/AxiomAudit.lean` (run in CI).

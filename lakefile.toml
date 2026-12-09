@@ -14,8 +14,8 @@ weak.linter.sorryStatement = true
 [[require]]
 name = "QITFoundation"
 git = "https://github.com/Englund-Garage/foundation-ax"
-# foundation-ax v0.1.0 (MIT); brings AxQMLib 1bc36021 and Mathlib 8b36beaa
-rev = "77c6cd1279c17054a887f93550e8ca6627dc43fc"
+# foundation-ax v0.2.0 (MIT); brings AxQMLib 1bc36021 and Mathlib 8b36beaa
+rev = "fa2a566aecdf80621db2e64b079cd89a330d7c75"
 
 # arXiv:2005.01852 -- Lee, Bersin, Dahlberg, Wehner, Englund (quantum router)
 [[lean_lib]]
