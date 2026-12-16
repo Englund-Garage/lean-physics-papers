@@ -1,5 +1,14 @@
 # Lean Physics Papers
 
+
+## Governing Principle: Trusted Computing Base (TCB) / Proof-Carrying Code
+
+This repository (Downstream PCC Science (arXiv Physics Paper Formalizations)) applies the **Trusted Computing Base (TCB) / Proof-Carrying Code** governing principle to formal science and engineering:
+
+- **Minimal Pinned TCB:** Only Lean's kernel plus pinned, zero-`sorry`, standard-axiom (`[propext, Classical.choice, Quot.sound]`) foundational libraries (`Physlib`, `QITFoundation` / `axiomatic-world-model`, `AxQMLib`, or Mathlib as applicable) are trusted.
+- **Proof-Carrying Bundled Subtypes (Locked Foundation Bundles — Gate E2):** Derived physical and engineering quantities must be bundled inside Lean `structure`s/`Subtype`s together with their derivation proofs from the TCB (the Mathlib `specialUnitaryGroup` pattern — zero ad-hoc un-derived formula `def`s, zero dead/unconstrained value fields, zero vacuous proof fields) and indexed in `neo4j-shared` where applicable.
+- **Untrusted Search, Zero-Trust Kernel Checking:** External solvers (numerical physics scripts and LLM formalization agents) sit outside the TCB; Lean's kernel independently verifies every deliverable and witness against the negotiated Work Contract (Gates B/D/E1/E2/F).
+
 Dirk Englund's collection of **Lean 4–formalized physics papers**: machine-checked
 formalizations of results from his arXiv-posted papers, built on
 [Mathlib](https://github.com/leanprover-community/mathlib4), and, for the quantum papers, on
