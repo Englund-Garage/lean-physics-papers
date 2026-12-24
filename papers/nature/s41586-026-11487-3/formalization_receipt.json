@@ -2,10 +2,10 @@
   "label": "Formalization",
   "doi": "10.1038/s41586-026-11487-3",
   "pdf_sha256": "fea6e2cd2673968fc0be88d9bced16f01f80f36438ee5b340357dc438db31d2e",
-  "metrics_sha256": "a4c1936a0531c51a9cf79b0b4296b0fca7fbcd4336ef951de3dfd19c98c744c8",
+  "metrics_sha256": "c675d246f127d2f92c7449ab0a88eb57217233cb444379b6a60dd9b4f5efcc0e",
   "repo": "Englund-Garage/lean-physics-papers",
   "branch": "lw116/blumenthal-nature-2026-stabilized-lasers",
-  "commit": "64271a8ba20758dbc3434df4578b80ab559538c7",
+  "commit": "c2d260dcddce955138b619816313daaef3b1bb5d",
   "library": "NatureLasers",
   "theorems": {
     "NatureLasers.area_antitone": [
@@ -49,6 +49,31 @@
       "Quot.sound"
     ],
     "NatureLasers.nominal_suppression": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "NatureLasers.ectl_flw_precision": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "NatureLasers.sbs_flw_precision": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "NatureLasers.sbs_ilw_precision": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "NatureLasers.sbs_adev_precision": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "NatureLasers.reject_lower_bin": [
       "propext",
       "Classical.choice",
       "Quot.sound"
