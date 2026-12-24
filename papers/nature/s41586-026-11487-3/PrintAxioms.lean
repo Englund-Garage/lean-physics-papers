@@ -8,6 +8,11 @@ import NatureLasers
 #print axioms NatureLasers.lower_floor
 #print axioms NatureLasers.wrong_pdf
 #print axioms NatureLasers.nominal_suppression
+#print axioms NatureLasers.ectl_flw_precision
+#print axioms NatureLasers.sbs_flw_precision
+#print axioms NatureLasers.sbs_ilw_precision
+#print axioms NatureLasers.sbs_adev_precision
+#print axioms NatureLasers.reject_lower_bin
 #print axioms NatureLasers.linewidth_checks
 #print axioms NatureLasers.regime_mono
 #print axioms NatureLasers.band_valid

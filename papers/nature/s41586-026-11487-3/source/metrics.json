@@ -49,6 +49,15 @@
       "caveat": "Below nu_c adjacent windings become thermally correlated and the true TRN is higher than the modelled curve; stabilized-laser noise below 835 Hz was dominated by environmental perturbations rather than TRN."
     },
     "T4_device_metrics": {
+      "reporting_precision": {
+        "source": "paper_text_flow.txt",
+        "interpretation": "Abstract and detailed body entries are separate printed readings. The abstract is consistent with rounding the body to the stated step (nearest, ties up for this check). The paper does not specify a tie rule. FLW means fundamental linewidth and ILW means integral linewidth. For ADEV only the displayed averaging time changes precision.",
+        "line_numbering": "One-based lines counted by LF, including blank lines.",
+        "unpackaged_ectl.flw_hz": {"abstract_line": 27, "body_line": 147, "abstract_step_hz": 0.1},
+        "sbs_laser.flw_hz": {"abstract_line": 32, "body_line": 461, "abstract_step_hz": 1},
+        "sbs_laser.ilw_hz": {"abstract_line": 32, "body_line": 461, "abstract_step_hz": 1},
+        "sbs_laser.adev": {"abstract_line": 32, "body_line": 604, "abstract_time_step_ms": 1}
+      },
       "unpackaged_ectl": {
         "flw_hz_abstract": "1.7-10.5",
         "flw_hz_body": "1.65-10.48",

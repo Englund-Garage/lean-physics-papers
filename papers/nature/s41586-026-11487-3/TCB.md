@@ -21,7 +21,7 @@ only under the explicit model implication.
 | File | SHA-256 |
 |---|---|
 | source/s41586-026-11487-3.pdf | fea6e2cd2673968fc0be88d9bced16f01f80f36438ee5b340357dc438db31d2e |
-| source/metrics.json | a4c1936a0531c51a9cf79b0b4296b0fca7fbcd4336ef951de3dfd19c98c744c8 |
+| source/metrics.json | c675d246f127d2f92c7449ab0a88eb57217233cb444379b6a60dd9b4f5efcc0e |
 
 The repository check recomputes both hashes and checks the extraction
 digests recorded in the JSON. Certificate requires equality to both Lean
@@ -32,6 +32,22 @@ nominal six orders give 10⁶, with no inferred precision or experimental lower
 bound. A mismatched PDF precludes a certificate. The regime excludes every
 frequency at or below 835 Hz. The certificate witness includes 2000 Hz and
 excludes 100 Hz.
+
+The four precision checks retain separate readings from eight source locations
+(including shared lines). The repository check matches each JSON value to text
+at its specified line and to the corresponding line index and rational literal
+in Lean. The previous metrics digest was
+`a4c1936a0531c51a9cf79b0b4296b0fca7fbcd4336ef951de3dfd19c98c744c8`.
+Only reporting_precision metadata was added to that JSON.
+
+For display step h and abstract reading a, DisplayCompatible checks that
+the detailed value lies in [a − h/2, a + h/2). This nearest, ties-up
+convention is an explicit compatibility test. The authors do not specify
+a tie rule. At h = 0.1 Hz, 1.65 Hz is the lower boundary for 1.7 Hz and
+is excluded from the 1.6 Hz bin (reject_lower_bin). The SBS linewidths
+use 1 Hz steps. For ADEV the two printed deviations agree exactly and
+the 1 ms test applies only to the averaging time. No identity between
+measurements at distinct exact times is inferred.
 
 ## 3. Trust and assumptions
 

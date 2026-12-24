@@ -30,6 +30,54 @@ def yaml_axioms(text):
     m = re.search(r"^status:\n  axioms:\n((?:    - .*\n)+)", text, re.M)
     return {l.split('"')[1] for l in m.group(1).splitlines()} if m else None
 
+def check_laser_precision(src, metrics, lean):
+    """Cross-check the eight line-indexed readings, including units and precision."""
+    data = metrics["targets"]["T4_device_metrics"]
+    anchors = data["reporting_precision"]
+    if anchors["source"] != "paper_text_flow.txt":
+        raise ValueError("unexpected precision source")
+    flow = (src / anchors["source"]).read_text().split("\n")
+    fields = lean.splitlines()
+
+    def rational(decimal):
+        whole, _, places = decimal.partition(".")
+        return f"{int(whole + places)}/{10**len(places)}" if places else whole
+
+    for device, metric, field, step in (
+        ("unpackaged_ectl", "flw_hz", "ectl{}Hz", 0.1),
+        ("sbs_laser", "flw_hz", "sbs{}FlwHz", 1),
+        ("sbs_laser", "ilw_hz", "sbs{}IlwHz", 1),
+        ("sbs_laser", "adev", "sbs{}AdevAndMs", 1),
+    ):
+        anchor = anchors[f"{device}.{metric}"]
+        unit = "abstract_time_step_ms" if metric == "adev" else "abstract_step_hz"
+        if anchor[unit] != step:
+            raise ValueError(f"{field}: incorrect display step")
+        for section in ("abstract", "body"):
+            name = field.format(section.title())
+            line = anchor[section + "_line"]
+            raw = str(data[device][metric + "_" + section])
+            if device == "unpackaged_ectl":
+                lo, hi = raw.split("-")
+                text = f"{lo}–{hi} Hz" if section == "abstract" else f"{lo} Hz and {hi} Hz"
+                value = f"({rational(lo)}, {rational(hi)})"
+            elif metric == "adev":
+                time = re.fullmatch(r"2\.8e-13 at ([0-9.]+) ms", raw)
+                if not time:
+                    raise ValueError(f"{name}: expected SBS ADEV and time in ms")
+                text = f"2.8 × 10−13 at {time[1]} ms"
+                value = f"(28/10^14, {rational(time[1])})"
+            else:
+                label = metric[:3].upper()
+                text = f"{raw}-Hz {label}" if section == "abstract" else f"{raw} Hz"
+                value = rational(raw)
+            typ = "(ℚ × ℚ)" if value.startswith("(") else "ℚ"
+            if not (1 <= line <= len(flow) and text in flow[line - 1]
+                    and f"  {name} : Printed {line} {typ}" in fields
+                    and f"  {name} := ⟨{value}⟩" in fields):
+                raise ValueError(f"{name}: source, JSON and Lean disagree at line {line}")
+
+
 def main():
     ap = argparse.ArgumentParser(); ap.add_argument("--audit"); a = ap.parse_args()
     errs = []
@@ -59,6 +107,10 @@ def main():
                 continue
             lean = root.read_text()
             if root.stem == "NatureLasers":
+                try:
+                    check_laser_precision(src, metrics, lean)
+                except (KeyError, TypeError, ValueError) as error:
+                    errs.append(f"{pid}: precision check failed: {error}")
                 names = re.findall(r"^theorem (\w+)", lean, re.M)
                 expected_prints = [f"#print axioms NatureLasers.{n}" for n in names]
                 if not names or (d / "PrintAxioms.lean").read_text().splitlines() != [

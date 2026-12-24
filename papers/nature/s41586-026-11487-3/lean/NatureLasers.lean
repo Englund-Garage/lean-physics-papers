@@ -93,10 +93,19 @@ theorem lower_floor {k : ℝ} (a b : Intrinsic k) (h : a.floorPSD < b.floorPSD) 
   rw [a.calibration, b.calibration]
   exact mul_lt_mul_of_pos_left h a.positive
 
+/-- A printed value indexed by its one-based LF line in source/paper_text_flow.txt. -/
+structure Printed (line : ℕ) (α : Type) where
+  value : α
+
+/-- Positive readings compatible with the abstract display bin, ties upward.
+This checks the two printed numbers without inferring the unrounded measurement. -/
+def DisplayCompatible (step summary detail : ℚ) : Prop :=
+  0 < step ∧ summary - step / 2 ≤ detail ∧ detail < summary + step / 2
+
 /-- Numeric transcriptions. Approximate quantities retain their nominal values. -/
 structure Report where
-  ectlAbstractHz : ℚ × ℚ
-  ectlBodyHz : ℚ × ℚ
+  ectlAbstractHz : Printed 27 (ℚ × ℚ)
+  ectlBodyHz : Printed 147 (ℚ × ℚ)
   sampledNm : ℚ × ℚ
   tuningApproxNm : ℚ
   ilwHz : ℚ × ℚ
@@ -107,12 +116,12 @@ structure Report where
   packagedFlwHz : ℚ
   packagedIlwHz : ℚ
   packagedNm : ℚ
-  sbsAbstractFlwIlwHz : ℚ × ℚ
-  sbsFlwHz : ℚ
-  sbsIlwHz : ℚ
-  sbsAdev : ℚ
-  sbsAbstractMs : ℚ
-  sbsBodyMs : ℚ
+  sbsAbstractFlwHz : Printed 32 ℚ
+  sbsBodyFlwHz : Printed 461 ℚ
+  sbsAbstractIlwHz : Printed 32 ℚ
+  sbsBodyIlwHz : Printed 461 ℚ
+  sbsAbstractAdevAndMs : Printed 32 (ℚ × ℚ)
+  sbsBodyAdevAndMs : Printed 604 (ℚ × ℚ)
   sbsMW : ℚ
   coilM : ℚ
   coilQ : ℚ
@@ -126,8 +135,8 @@ structure Report where
   approxOrders : ℕ
 
 def reported : Report where
-  ectlAbstractHz := (17/10, 105/10)
-  ectlBodyHz := (165/100, 1048/100)
+  ectlAbstractHz := ⟨(17/10, 105/10)⟩
+  ectlBodyHz := ⟨(165/100, 1048/100)⟩
   sampledNm := (1515, 1570)
   tuningApproxNm := 60
   ilwHz := (299, 505)
@@ -138,12 +147,12 @@ def reported : Report where
   packagedFlwHz := 66/10
   packagedIlwHz := 1597/10
   packagedNm := 1532
-  sbsAbstractFlwIlwHz := (4, 74)
-  sbsFlwHz := 399/100
-  sbsIlwHz := 742/10
-  sbsAdev := 28/10^14
-  sbsAbstractMs := 5
-  sbsBodyMs := 512/100
+  sbsAbstractFlwHz := ⟨4⟩
+  sbsBodyFlwHz := ⟨399/100⟩
+  sbsAbstractIlwHz := ⟨74⟩
+  sbsBodyIlwHz := ⟨742/10⟩
+  sbsAbstractAdevAndMs := ⟨(28/10^14, 5)⟩
+  sbsBodyAdevAndMs := ⟨(28/10^14, 512/100)⟩
   sbsMW := 9
   coilM := 4
   coilQ := 28000000
@@ -157,7 +166,7 @@ def reported : Report where
   approxOrders := 6
 
 def pdfSha256 : String := "fea6e2cd2673968fc0be88d9bced16f01f80f36438ee5b340357dc438db31d2e"
-def metricsSha256 : String := "a4c1936a0531c51a9cf79b0b4296b0fca7fbcd4336ef951de3dfd19c98c744c8"
+def metricsSha256 : String := "c675d246f127d2f92c7449ab0a88eb57217233cb444379b6a60dd9b4f5efcc0e"
 
 structure Certificate (pdf metrics : String) where
   pdfMatch : pdf = pdfSha256
@@ -175,8 +184,35 @@ theorem nominal_suppression : c.data.nearHz = 100 ∧
   rw [c.matchesReport]
   norm_num [reported]
 
-theorem linewidth_checks : c.data.ectlBodyHz.2 < c.data.ilwHz.1 ∧
-    c.data.packagedFlwHz < c.data.packagedIlwHz ∧ ¬ c.data.sbsIlwHz ≤ c.data.sbsFlwHz := by
+theorem ectl_flw_precision :
+    DisplayCompatible (1/10) c.data.ectlAbstractHz.value.1 c.data.ectlBodyHz.value.1 ∧
+    DisplayCompatible (1/10) c.data.ectlAbstractHz.value.2 c.data.ectlBodyHz.value.2 := by
+  rw [c.matchesReport]
+  norm_num [reported, DisplayCompatible]
+
+theorem sbs_flw_precision :
+    DisplayCompatible 1 c.data.sbsAbstractFlwHz.value c.data.sbsBodyFlwHz.value := by
+  rw [c.matchesReport]
+  norm_num [reported, DisplayCompatible]
+
+theorem sbs_ilw_precision :
+    DisplayCompatible 1 c.data.sbsAbstractIlwHz.value c.data.sbsBodyIlwHz.value := by
+  rw [c.matchesReport]
+  norm_num [reported, DisplayCompatible]
+
+theorem sbs_adev_precision :
+    c.data.sbsAbstractAdevAndMs.value.1 = c.data.sbsBodyAdevAndMs.value.1 ∧
+    DisplayCompatible 1 c.data.sbsAbstractAdevAndMs.value.2 c.data.sbsBodyAdevAndMs.value.2 := by
+  rw [c.matchesReport]
+  norm_num [reported, DisplayCompatible]
+
+/-- The lower ECTL endpoint is a tie. The adjacent lower bin excludes it. -/
+theorem reject_lower_bin : ¬ DisplayCompatible (1/10) (16/10) c.data.ectlBodyHz.value.1 := by
+  rw [c.matchesReport]
+  norm_num [reported, DisplayCompatible]
+
+theorem linewidth_checks : c.data.ectlBodyHz.value.2 < c.data.ilwHz.1 ∧
+    c.data.packagedFlwHz < c.data.packagedIlwHz ∧ ¬ c.data.sbsBodyIlwHz.value ≤ c.data.sbsBodyFlwHz.value := by
   rw [c.matchesReport]
   norm_num [reported]
 
