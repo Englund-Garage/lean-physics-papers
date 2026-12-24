@@ -19,7 +19,7 @@ ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
 # in-repo libraries.
 EXTERNAL_ROOTS = ("QITFoundation", "AxQM", "ToMathlib")
 SHARED_ROOTS = ("QPPhotonics", "QuantumOptimization")
-BANNED = re.compile(r"\b(sorry|admit|native_decide|implemented_by|unsafe)\b|^\s*(private\s+)?(axiom|opaque)\s|@\[extern", re.M)
+BANNED = re.compile(r"\b(sorry|sorryAx|ofReduceBool|admit|native_decide|implemented_by|unsafe)\b|^\s*(private\s+)?(axiom|opaque)\s|@\[extern", re.M)
 COMMENT = re.compile(r"/-.*?-/|--[^\n]*", re.S)
 
 def yaml_field(text, key):
@@ -53,7 +53,18 @@ def main():
             metrics = json.loads((src / "metrics.json").read_bytes())
             if yaml_field(t, "doi") != doi or metrics["paper"]["doi"] != doi:
                 errs.append(f"{pid}: DOI mismatch")
-            lean = (d / "lean" / (yaml_field(t, "lean_library") + ".lean")).read_text()
+            root = d / "lean" / f'{yaml_field(t, "lean_library")}.lean'
+            if not root.exists():
+                errs.append(f"{pid}: missing library root")
+                continue
+            lean = root.read_text()
+            if root.stem == "NatureLasers":
+                names = re.findall(r"^theorem (\w+)", lean, re.M)
+                expected_prints = [f"#print axioms NatureLasers.{n}" for n in names]
+                if not names or (d / "PrintAxioms.lean").read_text().splitlines() != [
+                    "import NatureLasers", *expected_prints
+                ]:
+                    errs.append(f"{pid}: theorem audit list mismatch")
             for key, filename, expected in (
                 ("pdfSha256", pid + ".pdf", metrics["source_pdf"]["sha256"]),
                 ("metricsSha256", "metrics.json", None),

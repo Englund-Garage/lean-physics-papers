@@ -1,0 +1,97 @@
+{
+  "label": "Formalization",
+  "doi": "10.1038/s41586-026-11487-3",
+  "pdf_sha256": "fea6e2cd2673968fc0be88d9bced16f01f80f36438ee5b340357dc438db31d2e",
+  "metrics_sha256": "a4c1936a0531c51a9cf79b0b4296b0fca7fbcd4336ef951de3dfd19c98c744c8",
+  "repo": "Englund-Garage/lean-physics-papers",
+  "branch": "lw116/blumenthal-nature-2026-stabilized-lasers",
+  "commit": "64271a8ba20758dbc3434df4578b80ab559538c7",
+  "library": "NatureLasers",
+  "theorems": {
+    "NatureLasers.area_antitone": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "NatureLasers.unique_ilw": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "NatureLasers.threshold_separates": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "NatureLasers.spectrum_witness": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "NatureLasers.tracking": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "NatureLasers.servo_witness": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "NatureLasers.lower_floor": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "NatureLasers.wrong_pdf": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "NatureLasers.nominal_suppression": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "NatureLasers.linewidth_checks": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "NatureLasers.regime_mono": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "NatureLasers.band_valid": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "NatureLasers.decorrelation_in_band": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "NatureLasers.below_invalid": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "NatureLasers.certificate_witness": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ]
+  },
+  "tcb_layers": [
+    "Mathematical implications and witnesses",
+    "Hash-bound transcribed reported data",
+    "Kernel, standard axioms, pinned dependencies and model assumptions detailed in TCB.md"
+  ],
+  "checker": {
+    "command": "lake env leanchecker -v NatureLasers",
+    "result": "pass",
+    "output": "Lean (version 4.36.0, x86_64-unknown-linux-gnu, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)\nreplaying NatureLasers\n"
+  }
+}

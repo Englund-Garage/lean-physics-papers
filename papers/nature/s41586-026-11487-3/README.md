@@ -19,3 +19,9 @@ python3 tools/check_repo.py --audit axiom-audit.log
 
 The proofs check mathematics and arithmetic on reported values. The paper's
 measurements, approximations and physical interpretation require separate evidence.
+
+[CI run 51485766669](https://github.com/Englund-Garage/lean-physics-papers/actions/runs/51485766669)
+produced [theorem axioms](theorem-axioms.log), [repository audit](axiom-audit.log)
+and [replay output](replay.log). The [indexing receipt](formalization_receipt.json)
+identifies the tested source commit before the evidence was added. The audit
+counts six paper libraries and two shared libraries.
