@@ -6,6 +6,7 @@ project-local `axiom`. Also reports, per paper, the union of axioms and the decl
 diff them against each paper's `formalization.yaml` (`tools/check_repo.py --axioms`).
 -/
 import Lean
+import NatureLasers
 import Arxiv2005_01852
 import Arxiv2206_03670
 import Arxiv2306_09216
@@ -28,7 +29,7 @@ quantum postulates are Lean *structures* (`AxQM.QSystem`, `AxQM.State`, `AxQM.Ev
 upstream declarations, so an `axiom` anywhere upstream would still fail this audit. -/
 private def paperRoot? (mod : Name) : Option String :=
   let r := mod.getRoot.toString
-  if r.startsWith "Arxiv" then some r
+  if r.startsWith "Arxiv" || r == "NatureLasers" then some r
   else if r == "P2606_29687" then some "Arxiv2606_29687"
   else if r == "P2009_13029" then some "Arxiv2009_13029"
   else if r == "QPPhotonics" || r == "QuantumOptimization" then some r

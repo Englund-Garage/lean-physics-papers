@@ -1,0 +1,213 @@
+import Mathlib.MeasureTheory.Integral.IntervalIntegral.Basic
+import Mathlib.Analysis.SpecialFunctions.Trigonometric.Basic
+import Mathlib.Tactic.Linarith
+import Mathlib.Tactic.NormNum
+
+open Set MeasureTheory Real
+
+namespace NatureLasers
+
+/-- Frequency-noise PSD and its Methods reverse integral, in the reported convention. -/
+structure Spectrum (lo hi : ℝ) where
+  psd : ℝ → ℝ
+  ordered : lo ≤ hi
+  nonneg : ∀ x ∈ Icc lo hi, 0 ≤ psd x
+  integrable : ∀ x ∈ Icc lo hi, IntervalIntegrable psd volume x hi
+  area : ℝ → ℝ
+  integral : ∀ x, area x = ∫ t in x..hi, psd t
+
+variable {lo hi : ℝ}
+
+theorem area_antitone (s : Spectrum lo hi) : AntitoneOn s.area (Icc lo hi) := by
+  intro x hx y hy hxy
+  rw [s.integral, s.integral]
+  apply intervalIntegral.integral_mono_interval hxy hy.2 le_rfl _ (s.integrable x hx)
+  filter_upwards [ae_restrict_mem measurableSet_Ioc] with t ht
+  exact s.nonneg t ⟨hx.1.trans ht.1.le, ht.2⟩
+
+theorem unique_ilw (s : Spectrum lo hi) (hc : ContinuousOn s.area (Icc lo hi))
+    (hs : StrictAntiOn s.area (Icc lo hi)) (mass : 1 / π ≤ s.area lo) :
+    ∃! f, f ∈ Icc lo hi ∧ s.area f = 1 / π := by
+  have top : s.area hi = 0 := by rw [s.integral, intervalIntegral.integral_same]
+  have low : s.area hi ≤ 1 / π := by
+    rw [top]
+    exact (div_pos one_pos Real.pi_pos).le
+  obtain ⟨f, hf, he⟩ := intermediate_value_Icc' s.ordered hc
+    (show 1 / π ∈ Icc (s.area hi) (s.area lo) from ⟨low, mass⟩)
+  exact ⟨f, ⟨hf, he⟩, fun _ h => hs.injOn h.1 hf (h.2.trans he.symm)⟩
+
+theorem threshold_separates (s : Spectrum lo hi) {x y c : ℝ}
+    (hx : s.area x = 1 / π) (hy : s.area y = c) (hc : c ≠ 1 / π) : x ≠ y := by
+  rintro rfl
+  exact hc (hy.symm.trans hx)
+
+/-- Flat unit PSD with the crossing at the included lower endpoint. -/
+theorem spectrum_witness : ∃ s : Spectrum 0 (1 / π),
+    ContinuousOn s.area (Icc 0 (1 / π)) ∧ StrictAntiOn s.area (Icc 0 (1 / π)) ∧
+    s.area 0 = 1 / π := by
+  refine ⟨{ psd := fun _ => 1
+            ordered := (div_pos one_pos Real.pi_pos).le
+            nonneg := fun _ _ => zero_le_one
+            integrable := fun _ _ => intervalIntegrable_const
+            area := fun x => 1 / π - x
+            integral := fun x => by simp [intervalIntegral.integral_const] },
+          (continuous_const.sub continuous_id).continuousOn, ?_, sub_zero _⟩
+  exact fun _ _ _ _ h => sub_lt_sub_left h _
+
+/-- Pointwise in-band idealization. Gain is the effective magnitude |1 + L|.
+The residual excess above the reference is attenuated by gain squared. -/
+structure Servo (offset bandwidth : ℝ) where
+  inBand : 0 ≤ offset ∧ offset ≤ bandwidth
+  reference : ℝ
+  free : ℝ
+  gain : ℝ
+  closed : ℝ
+  physical : 0 ≤ reference ∧ reference ≤ free
+  gain_pos : 0 < gain
+  response : closed = reference + (free - reference) / gain ^ 2
+
+theorem tracking {f b : ℝ} (s : Servo f b) {ε : ℝ} (hε : 0 < ε)
+    (large : (s.free - s.reference) / ε ≤ s.gain ^ 2) :
+    s.reference ≤ s.closed ∧ s.closed ≤ s.reference + ε := by
+  rw [s.response]
+  have hp := pow_pos s.gain_pos 2
+  refine ⟨le_add_of_nonneg_right (div_nonneg (sub_nonneg.mpr s.physical.2) hp.le),
+    add_le_add le_rfl ((div_le_iff₀ hp).mpr ?_)⟩
+  rw [mul_comm]
+  exact (div_le_iff₀ hε).mp large
+
+theorem servo_witness : ∃ s : Servo 1 2, s.reference < s.closed ∧ s.closed < s.free := by
+  refine ⟨⟨by norm_num, 1, 5, 2, 2, by norm_num, by norm_num, by norm_num⟩, ?_⟩
+  norm_num
+
+/-- Conditional calibration for the intrinsic high-offset floor at fixed scale. -/
+structure Intrinsic (scale : ℝ) where
+  floorPSD : ℝ
+  flwHz : ℝ
+  positive : 0 < scale
+  nonnegative : 0 ≤ floorPSD
+  calibration : flwHz = scale * floorPSD
+
+theorem lower_floor {k : ℝ} (a b : Intrinsic k) (h : a.floorPSD < b.floorPSD) :
+    a.flwHz < b.flwHz := by
+  rw [a.calibration, b.calibration]
+  exact mul_lt_mul_of_pos_left h a.positive
+
+/-- Numeric transcriptions. Approximate quantities retain their nominal values. -/
+structure Report where
+  ectlAbstractHz : ℚ × ℚ
+  ectlBodyHz : ℚ × ℚ
+  sampledNm : ℚ × ℚ
+  tuningApproxNm : ℚ
+  ilwHz : ℚ × ℚ
+  ilwSpanNm : ℚ
+  ilwSampleNmHz : ℚ × ℚ
+  adevAndMs : ℚ × ℚ
+  driftKHzPerS : ℚ
+  packagedFlwHz : ℚ
+  packagedIlwHz : ℚ
+  packagedNm : ℚ
+  sbsAbstractFlwIlwHz : ℚ × ℚ
+  sbsFlwHz : ℚ
+  sbsIlwHz : ℚ
+  sbsAdev : ℚ
+  sbsAbstractMs : ℚ
+  sbsBodyMs : ℚ
+  sbsMW : ℚ
+  coilM : ℚ
+  coilQ : ℚ
+  fsrMHz : ℚ
+  slopesMHzPerV : ℚ × ℚ
+  vernierQAtNm : ℚ × ℚ
+  spacingUm : ℚ
+  crossoverHz : ℚ
+  trnBandHz : ℚ × ℚ
+  nearHz : ℚ
+  approxOrders : ℕ
+
+def reported : Report where
+  ectlAbstractHz := (17/10, 105/10)
+  ectlBodyHz := (165/100, 1048/100)
+  sampledNm := (1515, 1570)
+  tuningApproxNm := 60
+  ilwHz := (299, 505)
+  ilwSpanNm := 30
+  ilwSampleNmHz := (1540, 299)
+  adevAndMs := (65/10^14, 8/100)
+  driftKHzPerS := 225
+  packagedFlwHz := 66/10
+  packagedIlwHz := 1597/10
+  packagedNm := 1532
+  sbsAbstractFlwIlwHz := (4, 74)
+  sbsFlwHz := 399/100
+  sbsIlwHz := 742/10
+  sbsAdev := 28/10^14
+  sbsAbstractMs := 5
+  sbsBodyMs := 512/100
+  sbsMW := 9
+  coilM := 4
+  coilQ := 28000000
+  fsrMHz := 48
+  slopesMHzPerV := (14/100, 53/100)
+  vernierQAtNm := (1650000, 1550)
+  spacingUm := 25
+  crossoverHz := 835
+  trnBandHz := (2000, 50000)
+  nearHz := 100
+  approxOrders := 6
+
+def pdfSha256 : String := "fea6e2cd2673968fc0be88d9bced16f01f80f36438ee5b340357dc438db31d2e"
+def metricsSha256 : String := "a4c1936a0531c51a9cf79b0b4296b0fca7fbcd4336ef951de3dfd19c98c744c8"
+
+structure Certificate (pdf metrics : String) where
+  pdfMatch : pdf = pdfSha256
+  metricsMatch : metrics = metricsSha256
+  data : Report
+  matchesReport : data = reported
+
+theorem wrong_pdf {pdf metrics : String} (h : pdf ≠ pdfSha256) :
+    ¬ Nonempty (Certificate pdf metrics) := fun ⟨c⟩ => h c.pdfMatch
+
+variable {pdf metrics : String} (c : Certificate pdf metrics)
+
+theorem nominal_suppression : c.data.nearHz = 100 ∧
+    (10 : ℕ) ^ c.data.approxOrders = 1000000 := by
+  rw [c.matchesReport]
+  norm_num [reported]
+
+theorem linewidth_checks : c.data.ectlBodyHz.2 < c.data.ilwHz.1 ∧
+    c.data.packagedFlwHz < c.data.packagedIlwHz ∧ ¬ c.data.sbsIlwHz ≤ c.data.sbsFlwHz := by
+  rw [c.matchesReport]
+  norm_num [reported]
+
+/-- Domain of the independent-winding approximation, with nominal threshold. -/
+def ValidityRegime (f : ℝ) : Prop :=
+  c.data.coilM = 4 ∧ c.data.spacingUm = 25 ∧ (c.data.crossoverHz : ℝ) < f
+
+theorem regime_mono {x y : ℝ} (h : ValidityRegime c x) (hxy : x ≤ y) :
+    ValidityRegime c y := ⟨h.1, h.2.1, h.2.2.trans_le hxy⟩
+
+theorem band_valid {f : ℝ} (hf : f ∈ Icc (c.data.trnBandHz.1 : ℝ) (c.data.trnBandHz.2 : ℝ)) :
+    ValidityRegime c f := by
+  apply regime_mono c _ hf.1
+  unfold ValidityRegime
+  rw [c.matchesReport]
+  norm_num [reported]
+
+theorem decorrelation_in_band (independent : ℝ → Prop)
+    (model : ∀ f, ValidityRegime c f → independent f) {f : ℝ}
+    (hf : f ∈ Icc (c.data.trnBandHz.1 : ℝ) (c.data.trnBandHz.2 : ℝ)) : independent f :=
+  model f (band_valid c hf)
+
+theorem below_invalid {f : ℝ} (hf : f ≤ 835) : ¬ ValidityRegime c f := by
+  unfold ValidityRegime
+  rw [c.matchesReport]
+  norm_num [reported]
+  exact hf
+
+theorem certificate_witness : ∃ c : Certificate pdfSha256 metricsSha256,
+    ValidityRegime c 2000 ∧ ¬ ValidityRegime c 100 := by
+  refine ⟨⟨rfl, rfl, reported, rfl⟩, ?_⟩
+  norm_num [ValidityRegime, reported]
+
+end NatureLasers

@@ -2,15 +2,15 @@
 """Repository hygiene + metadata checks for lean-physics-papers.
 
 Checks (fail on any violation):
-  * every papers/arxiv/<id>/ has formalization.yaml, README.md, lean/<Lib>.lean
-  * formalization.yaml: version v0.4, arxiv id matches the directory, sorry_count 0,
+  * every papers/{arxiv,nature}/<id>/ has formalization.yaml, README.md, lean/<Lib>.lean
+  * formalization.yaml: version v0.4, arxiv id or DOI matches the directory, sorry_count 0,
     status.axioms subset of the allow-list, lean_library registered in lakefile.toml
   * Lean sources: no sorry/admit/native_decide/axiom/opaque/implemented_by/unsafe/@[extern]
   * imports only Mathlib, Lean core, or the paper's own library
-  * lean-toolchain is the shared v4.35.0 pin
+  * lean-toolchain is the shared v4.36.0 pin
   * with --audit LOG: per-paper axioms from tools/AxiomAudit.lean equal status.axioms in the yaml
 """
-import re, sys, pathlib, argparse
+import hashlib, json, re, sys, pathlib, argparse
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 ALLOWED = {"propext", "Classical.choice", "Quot.sound"}
@@ -38,6 +38,7 @@ def main():
     lake = (ROOT / "lakefile.toml").read_text()
     papers = sorted((ROOT / "papers" / "arxiv").iterdir())
     if not papers: errs.append("no papers")
+    papers.extend(sorted((ROOT / "papers" / "nature").iterdir()))
     yaml_ax = {}
     for d in papers:
         pid = d.name
@@ -46,7 +47,25 @@ def main():
             errs.append(f"{pid}: missing formalization.yaml or README.md"); continue
         t = y.read_text()
         if yaml_field(t, "version") != "v0.4": errs.append(f"{pid}: version != v0.4")
-        if yaml_field(t, "arxiv") != pid: errs.append(f"{pid}: arxiv field mismatch")
+        if d.parent.name == "nature":
+            doi = "10.1038/" + pid
+            src = d / "source"
+            metrics = json.loads((src / "metrics.json").read_bytes())
+            if yaml_field(t, "doi") != doi or metrics["paper"]["doi"] != doi:
+                errs.append(f"{pid}: DOI mismatch")
+            lean = (d / "lean" / (yaml_field(t, "lean_library") + ".lean")).read_text()
+            for key, filename, expected in (
+                ("pdfSha256", pid + ".pdf", metrics["source_pdf"]["sha256"]),
+                ("metricsSha256", "metrics.json", None),
+                (None, "paper_text.txt", metrics["extractions"]["paper_text_layout.txt_sha256"]),
+                (None, "paper_text_flow.txt", metrics["extractions"]["paper_text_flow.txt_sha256"]),
+            ):
+                digest = hashlib.sha256((src / filename).read_bytes()).hexdigest()
+                if expected is not None and expected != digest:
+                    errs.append(f"{pid}: {filename} differs from metrics")
+                if key and f'def {key} : String := "{digest}"' not in lean.splitlines():
+                    errs.append(f"{pid}: {key} mismatch")
+        elif yaml_field(t, "arxiv") != pid: errs.append(f"{pid}: arxiv field mismatch")
         if yaml_field(t, "sorry_count") != "0": errs.append(f"{pid}: sorry_count != 0")
         lib = yaml_field(t, "lean_library")
         if not lib or f'name = "{lib}"' not in lake: errs.append(f"{pid}: lean_library {lib} not in lakefile.toml")

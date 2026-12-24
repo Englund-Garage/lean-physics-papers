@@ -1,6 +1,6 @@
 name = "lean_physics_papers"
 version = "0.2.0"
-defaultTargets = ["Arxiv2005_01852", "Arxiv2206_03670", "Arxiv2306_09216", "Arxiv2606_29687", "Arxiv2009_13029"]
+defaultTargets = ["Arxiv2005_01852", "Arxiv2206_03670", "Arxiv2306_09216", "Arxiv2606_29687", "Arxiv2009_13029", "NatureLasers"]
 
 # One lean_lib per formalized paper (srcDir = papers/arxiv/<id>/lean), plus a root
 # library that imports all of them. Toolchain: Lean v4.36.0; Mathlib comes from AxQMLib (via foundation-ax).
@@ -65,3 +65,7 @@ name = "Arxiv2009_13029"
 srcDir = "papers/arxiv/2009.13029/lean"
 globs = ["Arxiv2009_13029", "P2009_13029", "P2009_13029.+"]
 roots = ["Arxiv2009_13029"]
+
+[[lean_lib]]
+name = "NatureLasers"
+srcDir = "papers/nature/s41586-026-11487-3/lean"
