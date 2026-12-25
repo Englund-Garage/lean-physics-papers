@@ -10,23 +10,35 @@ error signal. The SBS servo modulates pump power for fast actuation.
 See [the source passages](ANCHORS.md#error-generation-and-feedback-actuation)
 and the [separate film and waveguide dimensions](ANCHORS.md#film-deposition-and-waveguide-geometry).
 
-Run from the repository root with the pinned toolchain.
+## Audit evidence
+
+The three files linked here are committed copies of the logs from
+[CI run 51659233141](https://github.com/Englund-Garage/lean-physics-papers/actions/runs/51659233141).
+CI writes fresh logs at the checkout root and uploads them in the
+`axiom-audit-51659233141` artifact. The copies beside this README record
+the [theorem axioms](theorem-axioms.log), [repository audit](axiom-audit.log)
+and [kernel replay](replay.log) for the source commit in the
+[indexing receipt](formalization_receipt.json). The repository audit covers
+six paper libraries and two shared libraries.
+
+## Reproduce locally
+
+Run from the repository root with the pinned toolchain. These commands keep
+the new logs in a temporary directory and leave the committed evidence intact.
 
 ```sh
+set -e
+paper=papers/nature/s41586-026-11487-3
+out=$(mktemp -d)
+echo "$out"
 python3 tools/check_repo.py
-lake build NatureLasers
-lake env lean papers/nature/s41586-026-11487-3/PrintAxioms.lean
-lake env leanchecker -v NatureLasers
 lake build
-lake env lean tools/AxiomAudit.lean > axiom-audit.log
-python3 tools/check_repo.py --audit axiom-audit.log
+lake env lean "$paper/PrintAxioms.lean" > "$out/theorem-axioms.log"
+lean --version > "$out/replay.log"
+lake env leanchecker -v NatureLasers >> "$out/replay.log" 2>&1
+lake env lean tools/AxiomAudit.lean > "$out/axiom-audit.log"
+python3 tools/check_repo.py --audit "$out/axiom-audit.log"
 ```
 
 The proofs check mathematics and arithmetic on reported values. The paper's
 measurements, approximations and physical interpretation require separate evidence.
-
-[CI run 51659233141](https://github.com/Englund-Garage/lean-physics-papers/actions/runs/51659233141)
-produced [theorem axioms](theorem-axioms.log), [repository audit](axiom-audit.log)
-and [replay output](replay.log). The [indexing receipt](formalization_receipt.json)
-identifies the tested source commit before the evidence was added. The audit
-counts six paper libraries and two shared libraries.

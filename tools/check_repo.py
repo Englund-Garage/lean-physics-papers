@@ -58,8 +58,11 @@ def check_laser_precision(src, metrics, lean):
             line = anchor[section + "_line"]
             raw = str(data[device][metric + "_" + section])
             if device == "unpackaged_ectl":
-                lo, hi = raw.split("-")
-                text = f"{lo}–{hi} Hz" if section == "abstract" else f"{lo} Hz and {hi} Hz"
+                bounds = re.fullmatch(r"([0-9]+(?:\.[0-9]+)?)[–-]([0-9]+(?:\.[0-9]+)?)", raw)
+                if not bounds:
+                    raise ValueError(f"{name}: expected two decimal bounds")
+                lo, hi = bounds.groups()
+                text = f"{lo}-{hi} Hz" if section == "abstract" else f"{lo} Hz and {hi} Hz"
                 value = f"({rational(lo)}, {rational(hi)})"
             elif metric == "adev":
                 time = re.fullmatch(r"2\.8e-13 at ([0-9.]+) ms", raw)
@@ -72,7 +75,12 @@ def check_laser_precision(src, metrics, lean):
                 text = f"{raw}-Hz {label}" if section == "abstract" else f"{raw} Hz"
                 value = rational(raw)
             typ = "(ℚ × ℚ)" if value.startswith("(") else "ℚ"
-            if not (1 <= line <= len(flow) and text in flow[line - 1]
+            if not 1 <= line <= len(flow):
+                raise ValueError(f"{name}: invalid source line {line}")
+            source_line = flow[line - 1]
+            if device == "unpackaged_ectl" and section == "abstract":
+                source_line = source_line.replace("–", "-")
+            if not (re.search(r"(?<![0-9.])" + re.escape(text), source_line)
                     and f"  {name} : Printed {line} {typ}" in fields
                     and f"  {name} := ⟨{value}⟩" in fields):
                 raise ValueError(f"{name}: source, JSON and Lean disagree at line {line}")
@@ -84,9 +92,12 @@ def main():
     if (ROOT / "lean-toolchain").read_text().strip() != "leanprover/lean4:v4.36.0":
         errs.append("lean-toolchain is not leanprover/lean4:v4.36.0")
     lake = (ROOT / "lakefile.toml").read_text()
-    papers = sorted((ROOT / "papers" / "arxiv").iterdir())
+    papers = []
+    for collection in ("arxiv", "nature"):
+        directory = ROOT / "papers" / collection
+        if directory.exists():
+            papers.extend(sorted(directory.iterdir()))
     if not papers: errs.append("no papers")
-    papers.extend(sorted((ROOT / "papers" / "nature").iterdir()))
     yaml_ax = {}
     for d in papers:
         pid = d.name
