@@ -1,5 +1,5 @@
 AUDIT QuantumOptimization decls=1920 axioms=[Classical.choice,Quot.sound,propext]
-AUDIT NatureLasers decls=154 axioms=[Classical.choice,Quot.sound,propext]
+AUDIT NatureLasers decls=161 axioms=[Classical.choice,Quot.sound,propext]
 AUDIT Arxiv2009_13029 decls=124 axioms=[Classical.choice,Quot.sound,propext]
 AUDIT Arxiv2306_09216 decls=162 axioms=[Classical.choice,Quot.sound,propext]
 AUDIT Arxiv2606_29687 decls=78 axioms=[Classical.choice,Quot.sound,propext]

@@ -13,9 +13,9 @@ and the [separate film and waveguide dimensions](ANCHORS.md#film-deposition-and-
 ## Audit evidence
 
 The three files linked here are committed copies of the logs from
-[CI run 51759996861](https://github.com/Englund-Garage/lean-physics-papers/actions/runs/51759996861).
+[CI run 51775759697](https://github.com/Englund-Garage/lean-physics-papers/actions/runs/51775759697).
 CI writes fresh logs at the checkout root and uploads them in the
-`axiom-audit-51759996861` artifact. The copies beside this README record
+`axiom-audit-51775759697` artifact. The copies beside this README record
 the [theorem axioms](theorem-axioms.log), [repository audit](axiom-audit.log)
 and [kernel replay](replay.log) for the source commit in the
 [indexing receipt](formalization_receipt.json). The repository audit covers

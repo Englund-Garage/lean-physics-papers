@@ -5,7 +5,7 @@
   "metrics_sha256": "ac71914ed4e98a0c5209cb915272af8d35bc4aa5930a01b459d8ffdde71e526d",
   "repo": "Englund-Garage/lean-physics-papers",
   "branch": "lw116/blumenthal-nature-2026-stabilized-lasers",
-  "commit": "376554efa46157a8250b3444f911bd1c845c3a28",
+  "commit": "b1af456042aedb45d7afbcf35ff2152cadb3335d",
   "library": "NatureLasers",
   "theorems": {
     "NatureLasers.area_antitone": [
@@ -14,6 +14,31 @@
       "Quot.sound"
     ],
     "NatureLasers.unique_ilw": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "NatureLasers.area_continuous": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "NatureLasers.ilw_exists_iff": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "NatureLasers.area_strictAnti_of_pos": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "NatureLasers.unique_ilw_of_pos": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "NatureLasers.positive_no_crossing": [
       "propext",
       "Classical.choice",
       "Quot.sound"
@@ -29,6 +54,11 @@
       "Quot.sound"
     ],
     "NatureLasers.tracking": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "NatureLasers.above_band_excluded": [
       "propext",
       "Classical.choice",
       "Quot.sound"
