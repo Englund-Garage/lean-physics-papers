@@ -26,7 +26,7 @@
   "extractions": {
     "paper_text_layout.txt_sha256": "392fe7679b49834a26683ac37074fbc81a97fd0f31796de100aa2739f6c40c8b",
     "paper_text_flow.txt_sha256": "09e0aeaa3348a6e2de109c510f4863d1a7f81cdc0204fa0dd06748123b8d064a",
-    "tool": "pdftotext (poppler) on dirks-mac-studio-3"
+    "tool": "pdftotext (poppler)"
   },
   "note": "All values below are REPORTED measured/estimated quantities from the paper. They are checked data bound to the PDF SHA-256, to be encoded in Lean as named hypotheses / certificate structures, never as axioms. The main PDF has no numbered equations; the CL-MZI transfer function is in Supplementary Information section 5 (not attached).",
   "targets": {

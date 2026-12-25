@@ -21,7 +21,7 @@ only under the explicit model implication.
 | File | SHA-256 |
 |---|---|
 | source/s41586-026-11487-3.pdf | fea6e2cd2673968fc0be88d9bced16f01f80f36438ee5b340357dc438db31d2e |
-| source/metrics.json | c675d246f127d2f92c7449ab0a88eb57217233cb444379b6a60dd9b4f5efcc0e |
+| source/metrics.json | ac71914ed4e98a0c5209cb915272af8d35bc4aa5930a01b459d8ffdde71e526d |
 
 The repository check recomputes both hashes and checks the extraction
 digests recorded in the JSON. Certificate requires equality to both Lean
@@ -36,9 +36,8 @@ excludes 100 Hz.
 The four precision checks retain separate readings from eight source locations
 (including shared lines). The repository check matches each JSON value to text
 at its specified line and to the corresponding line index and rational literal
-in Lean. The previous metrics digest was
-`a4c1936a0531c51a9cf79b0b4296b0fca7fbcd4336ef951de3dfd19c98c744c8`.
-Only reporting_precision metadata was added to that JSON.
+in Lean. The extraction metadata identifies the tool without naming the machine
+used to run it. The PDF and both text extractions remain byte-identical.
 
 For display step h and abstract reading a, DisplayCompatible checks that
 the detailed value lies in [a − h/2, a + h/2). This nearest, ties-up

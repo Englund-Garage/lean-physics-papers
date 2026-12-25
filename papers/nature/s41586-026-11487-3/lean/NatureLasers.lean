@@ -166,7 +166,7 @@ def reported : Report where
   approxOrders := 6
 
 def pdfSha256 : String := "fea6e2cd2673968fc0be88d9bced16f01f80f36438ee5b340357dc438db31d2e"
-def metricsSha256 : String := "c675d246f127d2f92c7449ab0a88eb57217233cb444379b6a60dd9b4f5efcc0e"
+def metricsSha256 : String := "ac71914ed4e98a0c5209cb915272af8d35bc4aa5930a01b459d8ffdde71e526d"
 
 structure Certificate (pdf metrics : String) where
   pdfMatch : pdf = pdfSha256
