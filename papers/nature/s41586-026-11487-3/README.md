@@ -5,6 +5,11 @@ The supplied PDF and text extractions in source/ are distributed under
 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The metrics file
 transcribes selected results. See [source mapping](ANCHORS.md) and [trust boundary](TCB.md).
 
+Here “modulation-free” describes how the CL-MZI generates the locking
+error signal. The SBS servo modulates pump power for fast actuation.
+See [the source passages](ANCHORS.md#error-generation-and-feedback-actuation)
+and the [separate film and waveguide dimensions](ANCHORS.md#film-deposition-and-waveguide-geometry).
+
 Run from the repository root with the pinned toolchain.
 
 ```sh

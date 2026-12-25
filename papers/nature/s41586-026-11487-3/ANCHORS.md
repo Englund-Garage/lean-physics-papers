@@ -40,3 +40,27 @@ FLW denotes fundamental linewidth and ILW denotes integral linewidth.
 The detailed SBS values also appear in the Fig. 5 caption at lines 908 and 917.
 The overview at lines 158–159 uses mixed precision. The certificate uses the
 detailed results above for its body entries.
+
+## Error generation and feedback actuation
+
+The paper uses “modulation-free” for [frequency discrimination in the
+CL-MZI](source/paper_text_flow.txt#L159-L161). The cavity phase response
+provides the error signal directly, without the [phase modulation and
+demodulation used in classical PDH](source/paper_text_flow.txt#L336-L340).
+[Laser locking](source/paper_text_flow.txt#L1264-L1272) separates that
+dither-free readout from the servo driving the ECTL injection current.
+For the SBS laser, [Fig. 5a](source/paper_text_flow.txt#L906-L908) labels
+the fast actuator “Intmod”. The servo [modulates pump power and uses a
+microheater for slow feedback](source/paper_text_flow.txt#L1278-L1280).
+The `Servo` bound assumes a response at one frequency. It makes no claim
+that every part of the feedback loop operates without modulation.
+
+## Film deposition and waveguide geometry
+
+[Fabrication](source/paper_text_flow.txt#L1093-L1102) reports an initial
+75 nm Si₃N₄ film, then etching, cleaning and a second Si₃N₄ deposition.
+The [SBS device description](source/paper_text_flow.txt#L1159-L1164)
+reports a 6 µm wide, 80 nm thick waveguide. These numbers describe
+different stages. Methods gives no thickness for the second deposition,
+so subtracting the two numbers cannot establish its thickness. Neither
+dimension enters the Lean certificate or the thermal validity predicate.
