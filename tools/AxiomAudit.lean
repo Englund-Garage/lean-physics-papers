@@ -1,9 +1,14 @@
 /-
-`#paper_axiom_audit`: every constant defined in a loaded paper module (`Arxiv*`) may depend only
+`#paper_axiom_audit`: each non-internal declaration in a recognized paper or shared module may depend only
 on Lean's three standard axioms (`propext`, `Classical.choice`, `Quot.sound`). Anything else fails:
 `sorryAx` (sorry/admit), `Lean.ofReduceBool` and `_native.*` (native_decide / bv_decide), and any
-project-local `axiom`. Also reports, per paper, the union of axioms and the declaration count so CI can
-diff them against each paper's `formalization.yaml` (`tools/check_repo.py --axioms`).
+project-local `axiom`. The log includes declaration counts and the union of axioms for each root.
+
+After building, run these commands from the repository root to compare each paper's axiom set
+with its `formalization.yaml` (as in CI):
+
+    lake env lean tools/AxiomAudit.lean > axiom-audit.log 2>&1
+    python3 tools/check_repo.py --audit axiom-audit.log
 -/
 import Lean
 import NatureLasers
