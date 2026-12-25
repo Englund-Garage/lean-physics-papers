@@ -1,0 +1,53 @@
+version: "v0.4"
+project:
+  name: "nature-s41586-026-11487-3"
+  description: "Reverse integration, conditional feedback and reported laser metrics"
+  authors: ["Dirk Englund (collection maintainer)"]
+  license: "Apache-2.0"
+  lean_library: "NatureLasers"
+sources:
+  - title: "Versatile photonic integration of modulation-free stabilized lasers"
+    authors: ["David A. S. Heim", "Kaikai Liu", "Kwangwoong Kim", "Tzu-Yung Huang", "Mohamad Hossein Idjadi", "Rahul Chawlani", "Karl D. Nelson", "Nicolas K. Fontaine", "Daniel J. Blumenthal"]
+    id: "https://doi.org/10.1038/s41586-026-11487-3"
+    type: "article"
+    relationship: "formalizes"
+    license: "CC-BY-4.0"
+    license_url: "https://creativecommons.org/licenses/by/4.0/"
+    year: 2026
+    url: "https://doi.org/10.1038/s41586-026-11487-3"
+    doi: "10.1038/s41586-026-11487-3"
+toolchain:
+  lean: "leanprover/lean4:v4.36.0"
+  mathlib: "8b36beaa"
+automation:
+  methods:
+    - method: "agent-assisted"
+status:
+  axioms:
+    - "propext"
+    - "Classical.choice"
+    - "Quot.sound"
+  sorry_count: 0
+  sorry_in_definitions: 0
+  native_decide: false
+  project_local_axioms: 0
+  claims:
+    - decl_or_module: "NatureLasers.ilw_exists_iff"
+      claim: "For a Spectrum, a 1/π crossing exists exactly when the full-band area reaches at least 1/π"
+      status: "conditional"
+    - decl_or_module: "NatureLasers.unique_ilw_of_pos"
+      claim: "Interior PSD positivity and sufficient area imply uniqueness and existence"
+      status: "conditional"
+    - decl_or_module: "NatureLasers.unique_ilw"
+      claim: "Unique reverse-integral crossing with sufficient mass, continuity and strict decrease"
+      status: "conditional"
+    - decl_or_module: "NatureLasers.tracking"
+      claim: "In-band error bound under the stated excess-noise model"
+      status: "conditional"
+    - decl_or_module: "NatureLasers.band_valid"
+      claim: "The ECTL band lies above the nominal crossover"
+      status: "conditional"
+fidelity:
+  divergences: "See ANCHORS.md and TCB.md"
+review:
+  status: "unreviewed"

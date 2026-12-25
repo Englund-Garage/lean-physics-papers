@@ -1,0 +1,78 @@
+"""Regression tests for collection discovery, evidence links and source precision."""
+import json
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+import check_repo
+
+PAPER = check_repo.ROOT / "papers/nature/s41586-026-11487-3"
+
+
+class RepositoryTests(unittest.TestCase):
+    def test_collection_discovery(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "tools").mkdir()
+            for name in ("tools/check_repo.py", "lean-toolchain", "lakefile.toml"):
+                shutil.copyfile(check_repo.ROOT / name, root / name)
+
+            def check(count):
+                result = subprocess.run([sys.executable, "tools/check_repo.py"], cwd=root,
+                                        text=True, capture_output=True)
+                self.assertEqual(result.returncode, 0 if count else 1, result.stderr + result.stdout)
+                self.assertIn(f"check_repo: {count} papers", result.stdout)
+                if not count:
+                    self.assertIn("ERROR: no papers", result.stdout)
+
+            arxiv = root / "papers/arxiv"
+            arxiv.mkdir(parents=True)
+            check(0)
+            shutil.copytree(PAPER, root / "papers/nature" / PAPER.name)
+            check(1)  # Empty arXiv collection
+            arxiv.rmdir()
+            check(1)  # No arXiv directory
+
+    def test_evidence_links(self):
+        links = re.findall(r"\]\(([^)]+\.log)\)", (PAPER / "README.md").read_text())
+        self.assertEqual(set(links), {"theorem-axioms.log", "axiom-audit.log", "replay.log"})
+        for link in links:
+            self.assertTrue((PAPER / link).read_text().strip(), link)
+
+
+class PrecisionTests(unittest.TestCase):
+    def setUp(self):
+        src = PAPER / "source"
+        self.metrics = json.loads((src / "metrics.json").read_text())
+        self.ectl = self.metrics["targets"]["T4_device_metrics"]["unpackaged_ectl"]
+        self.lean = (PAPER / "lean/NatureLasers.lean").read_text()
+        self.flow = (src / "paper_text_flow.txt").read_text()
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.src = Path(temp.name)
+
+    def check(self, flow):
+        (self.src / "paper_text_flow.txt").write_text(flow)
+        check_repo.check_laser_precision(self.src, self.metrics, self.lean)
+
+    def test_range_separators(self):
+        for mark in ("-", "–"):
+            self.ectl["flw_hz_abstract"] = f"1.7{mark}10.5"
+            self.ectl["flw_hz_body"] = f"1.65{mark}10.48"
+            for printed in ("-", "–"):
+                with self.subTest(metrics=mark, source=printed):
+                    self.check(self.flow.replace("1.7–10.5", f"1.7{printed}10.5"))
+
+    def test_reject_changed_or_malformed_range(self):
+        for raw in ("1.7–10.4", "1.7--10.5", "1.7", "1.7–10.5–11"):
+            self.ectl["flw_hz_abstract"] = raw
+            with self.subTest(raw=raw), self.assertRaises(ValueError):
+                self.check(self.flow)
+
+    def test_reject_partial_numeric_match(self):
+        with self.assertRaises(ValueError):
+            self.check(self.flow.replace("1.7–10.5", "11.7–10.5"))
