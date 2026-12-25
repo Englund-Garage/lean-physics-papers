@@ -85,7 +85,7 @@ theorem positive_no_crossing : ∃ s : Spectrum 0 1,
       nonneg := fun _ _ => (half_pos hp).le
       integrable := fun _ _ => intervalIntegrable_const
       area := fun x => (1 - x) * ((1 / π) / 2)
-      integral := fun x => by simp [intervalIntegral.integral_const] }
+      integral := fun x => by simp [intervalIntegral.integral_const, mul_div_assoc] }
   refine ⟨s, fun _ _ => half_pos hp, ?_⟩
   rw [ilw_exists_iff]
   simpa [s] using (half_lt_self hp).not_ge
