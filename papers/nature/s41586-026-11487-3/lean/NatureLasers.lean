@@ -1,3 +1,4 @@
+import Mathlib.MeasureTheory.Integral.DominatedConvergence
 import Mathlib.MeasureTheory.Integral.IntervalIntegral.Basic
 import Mathlib.Analysis.SpecialFunctions.Trigonometric.Basic
 import Mathlib.Tactic.Linarith
@@ -35,6 +36,59 @@ theorem unique_ilw (s : Spectrum lo hi) (hc : ContinuousOn s.area (Icc lo hi))
   obtain ⟨f, hf, he⟩ := intermediate_value_Icc' s.ordered hc
     (show 1 / π ∈ Icc (s.area hi) (s.area lo) from ⟨low, mass⟩)
   exact ⟨f, ⟨hf, he⟩, fun _ h => hs.injOn h.1 hf (h.2.trans he.symm)⟩
+
+/-- An interval-integrable spectrum already has a continuous reverse integral. -/
+theorem area_continuous (s : Spectrum lo hi) : ContinuousOn s.area (Icc lo hi) := by
+  have h := s.integrable lo (left_mem_Icc.mpr s.ordered)
+  rw [intervalIntegrable_iff'] at h
+  have hc := intervalIntegral.continuousOn_primitive_interval_left h
+  rw [uIcc_of_le s.ordered] at hc
+  exact hc.congr (fun x _ => s.integral x)
+
+/-- A threshold can be missed if the measured band contains insufficient area. -/
+theorem ilw_exists_iff (s : Spectrum lo hi) :
+    (∃ f ∈ Icc lo hi, s.area f = 1 / π) ↔ 1 / π ≤ s.area lo := by
+  constructor
+  · rintro ⟨f, hf, he⟩
+    rw [← he]
+    exact area_antitone s (left_mem_Icc.mpr s.ordered) hf hf.1
+  · intro mass
+    have low : s.area hi ≤ 1 / π := by
+      rw [s.integral, intervalIntegral.integral_same]
+      exact (div_pos one_pos Real.pi_pos).le
+    exact intermediate_value_Icc' s.ordered (area_continuous s)
+      (show 1 / π ∈ Icc (s.area hi) (s.area lo) from ⟨low, mass⟩)
+
+/-- Interior positivity suffices. No endpoint positivity or PSD continuity is needed. -/
+theorem area_strictAnti_of_pos (s : Spectrum lo hi)
+    (hp : ∀ t ∈ Ioo lo hi, 0 < s.psd t) : StrictAntiOn s.area (Icc lo hi) := by
+  intro x hx y hy hxy
+  have hpart := (s.integrable x hx).trans (s.integrable y hy).symm
+  have hpos := intervalIntegral.intervalIntegral_pos_of_pos_on hpart
+    (fun t ht => hp t ⟨hx.1.trans_lt ht.1, ht.2.trans_le hy.2⟩) hxy
+  rw [s.integral y, s.integral x,
+    ← intervalIntegral.integral_add_adjacent_intervals hpart (s.integrable y hy)]
+  exact lt_add_of_pos_left _ hpos
+
+theorem unique_ilw_of_pos (s : Spectrum lo hi)
+    (hp : ∀ t ∈ Ioo lo hi, 0 < s.psd t) (mass : 1 / π ≤ s.area lo) :
+    ∃! f, f ∈ Icc lo hi ∧ s.area f = 1 / π :=
+  unique_ilw s (area_continuous s) (area_strictAnti_of_pos s hp) mass
+
+/-- Strict positivity alone does not force a crossing on a finite band. -/
+theorem positive_no_crossing : ∃ s : Spectrum 0 1,
+    (∀ t ∈ Ioo (0 : ℝ) 1, 0 < s.psd t) ∧ ¬ ∃ f ∈ Icc (0 : ℝ) 1, s.area f = 1 / π := by
+  have hp : 0 < 1 / π := div_pos one_pos Real.pi_pos
+  let s : Spectrum 0 1 :=
+    { psd := fun _ => (1 / π) / 2
+      ordered := zero_le_one
+      nonneg := fun _ _ => (half_pos hp).le
+      integrable := fun _ _ => intervalIntegrable_const
+      area := fun x => (1 - x) * ((1 / π) / 2)
+      integral := fun x => by simp [intervalIntegral.integral_const] }
+  refine ⟨s, fun _ _ => half_pos hp, ?_⟩
+  rw [ilw_exists_iff]
+  simpa [s] using (half_lt_self hp).not_ge
 
 theorem threshold_separates (s : Spectrum lo hi) {x y c : ℝ}
     (hx : s.area x = 1 / π) (hy : s.area y = c) (hc : c ≠ 1 / π) : x ≠ y := by
@@ -75,6 +129,10 @@ theorem tracking {f b : ℝ} (s : Servo f b) {ε : ℝ} (hε : 0 < ε)
     add_le_add le_rfl ((div_le_iff₀ hp).mpr ?_)⟩
   rw [mul_comm]
   exact (div_le_iff₀ hε).mp large
+
+/-- The in-band model cannot be instantiated above the servo bandwidth. -/
+theorem above_band_excluded {f b : ℝ} (h : b < f) : ¬ Nonempty (Servo f b) :=
+  fun ⟨s⟩ => (not_le.mpr h) s.inBand.2
 
 theorem servo_witness : ∃ s : Servo 1 2, s.reference < s.closed ∧ s.closed < s.free := by
   refine ⟨⟨by norm_num, 1, 5, 2, 2, by norm_num, by norm_num, by norm_num⟩, ?_⟩

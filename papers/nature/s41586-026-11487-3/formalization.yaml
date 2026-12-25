@@ -32,6 +32,12 @@ status:
   native_decide: false
   project_local_axioms: 0
   claims:
+    - decl_or_module: "NatureLasers.ilw_exists_iff"
+      claim: "For a Spectrum, a 1/π crossing exists exactly when the full-band area reaches at least 1/π"
+      status: "conditional"
+    - decl_or_module: "NatureLasers.unique_ilw_of_pos"
+      claim: "Interior PSD positivity and sufficient area imply uniqueness and existence"
+      status: "conditional"
     - decl_or_module: "NatureLasers.unique_ilw"
       claim: "Unique reverse-integral crossing with sufficient mass, continuity and strict decrease"
       status: "conditional"

@@ -4,15 +4,23 @@
 
 For an ordered real interval, Spectrum requires a nonnegative PSD, integrability
 on each tail and an equality tying the area function to the actual interval
-integral. Interval inclusion gives antitonicity. Continuity, strict decrease
-and sufficient total area give a unique 1/π crossing including endpoint cases.
-A constant unit spectrum witnesses the hypotheses. Distinct thresholds cannot
-share a crossing, even without strict decrease.
+integral. Interval inclusion gives antitonicity. Integrability gives continuity
+of the reverse integral. A 1/π crossing exists exactly when the full band
+contains at least 1/π of area. Equality allows a crossing at the lower endpoint.
+
+Strict decrease gives uniqueness. One sufficient condition is a strictly
+positive PSD on the open interval, since each subinterval of positive
+length then contributes positive area. This requires neither PSD continuity nor positive
+endpoint values. The unit spectrum on [0, 1/π] witnesses the threshold case.
+A constant PSD of (1/π)/2 on [0, 1] is positive throughout but never reaches
+the threshold under reverse integration. Distinct thresholds cannot share
+a crossing, even without strict decrease.
 
 At a point within the servo bandwidth, positive effective gain squared at
 least (free − reference)/ε puts closed PSD in [reference, reference + ε]
-for ε > 0. A concrete response has 1 < 2 < 5. A lower intrinsic floor implies
-a lower FLW at common positive calibration. The nominal coil regime is
+for ε > 0. The in-band hypothesis excludes any Servo instance above the
+bandwidth. It makes no prediction there. A concrete response has 1 < 2 < 5. A lower intrinsic
+floor implies a lower FLW at common positive calibration. The nominal coil regime is
 upward closed and covers the closed ECTL band. Independence there follows
 only under the explicit model implication.
 

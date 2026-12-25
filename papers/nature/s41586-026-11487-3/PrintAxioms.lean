@@ -1,9 +1,15 @@
 import NatureLasers
 #print axioms NatureLasers.area_antitone
 #print axioms NatureLasers.unique_ilw
+#print axioms NatureLasers.area_continuous
+#print axioms NatureLasers.ilw_exists_iff
+#print axioms NatureLasers.area_strictAnti_of_pos
+#print axioms NatureLasers.unique_ilw_of_pos
+#print axioms NatureLasers.positive_no_crossing
 #print axioms NatureLasers.threshold_separates
 #print axioms NatureLasers.spectrum_witness
 #print axioms NatureLasers.tracking
+#print axioms NatureLasers.above_band_excluded
 #print axioms NatureLasers.servo_witness
 #print axioms NatureLasers.lower_floor
 #print axioms NatureLasers.wrong_pdf
