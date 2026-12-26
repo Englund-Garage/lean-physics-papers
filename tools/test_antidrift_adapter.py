@@ -73,7 +73,7 @@ class AdapterTests(unittest.TestCase):
             meta = ad.load_yaml(yaml_text)
             for claim in meta["status"]["claims"]:
                 text = claim.get("claim")
-                if isinstance(text, str) and len(text) > 24:
+                if isinstance(text, str) and text.strip():
                     self.assertNotIn(text, blob)
 
     def test_missing_locator_or_hash_fails(self) -> None:
@@ -110,7 +110,7 @@ class AdapterTests(unittest.TestCase):
         _write(self.paper / "formalization.yaml", bad)
         with self.assertRaises(ad.AdapterError) as ctx:
             ad.convert_paper(self.paper)
-        self.assertRegex(str(ctx.exception), r"divergence|locator")
+        self.assertRegex(str(ctx.exception), r"fidelity\.divergences|malformed divergence metadata")
 
     def test_oversized_raw_text_is_rejected(self) -> None:
         excerpt = "PAPERTEXT " * 80
@@ -140,6 +140,7 @@ class AdapterTests(unittest.TestCase):
         current = ad.current_decl_hash([self.paper], "mini_id")
         self.assertIsNotNone(current)
         ruling = {
+            "schema_version": ad.RULING_SCHEMA,
             "declaration": "mini_id",
             "old_hash": lock["declarations"][0]["decl_sha256"],
             "new_hash": current["decl_sha256"],
@@ -163,12 +164,19 @@ class AdapterTests(unittest.TestCase):
         self.assertTrue(ad.HASH_RE.fullmatch(manifest["claims"][0]["claim_sha256"]))
 
     def test_hardened_negative_controls_and_scoping(self) -> None:
-        # 1. Raw prose in fidelity.divergences string or missing README fails closed.
+        # 1. Raw prose in fidelity.divergences string (even mentioning README.md) or missing README fails closed.
         raw_prose = MINI_YAML.replace(
             '  divergences: "See README.md, Formalization Notes"\n',
             '  divergences: "Model omits loss term in step 2"\n',
         )
         _write(self.paper / "formalization.yaml", raw_prose)
+        with self.assertRaises(ad.AdapterError):
+            ad.convert_paper(self.paper)
+        prose_with_readme = MINI_YAML.replace(
+            '  divergences: "See README.md, Formalization Notes"\n',
+            '  divergences: "Model omits loss term; see README.md for details"\n',
+        )
+        _write(self.paper / "formalization.yaml", prose_with_readme)
         with self.assertRaises(ad.AdapterError):
             ad.convert_paper(self.paper)
         _write(self.paper / "formalization.yaml", MINI_YAML)
@@ -253,15 +261,102 @@ class AdapterTests(unittest.TestCase):
         self.assertEqual(mf0["claims"][0]["id"], "claim-0")
         self.assertIn("Claim 0", mf0["claims"][0]["source"]["locator"])
 
-        dup_yaml = MINI_YAML + '    - decl_or_module: "mini_id"\n      claim: "Eq. (1)"\n      status: "formalized"\n'
+        dup_yaml = MINI_YAML.replace(
+            "fidelity:\n",
+            '    - decl_or_module: "mini_id"\n      claim: "Eq. (1): identity statement"\n      status: "formalized"\nfidelity:\n',
+        )
         _write(self.paper / "formalization.yaml", dup_yaml)
-        with self.assertRaises(ad.AdapterError):
+        with self.assertRaises(ad.AdapterError) as dup_ctx:
             ad.convert_paper(self.paper)
+        self.assertRegex(str(dup_ctx.exception), r"duplicate claim id")
+
+        # Explicit claim hash mismatch fails closed.
+        bad_hash_yaml = MINI_YAML.replace(
+            '      status: "formalized"\n',
+            f'      status: "formalized"\n      sha256: "{"0" * 64}"\n',
+        )
+        _write(self.paper / "formalization.yaml", bad_hash_yaml)
+        with self.assertRaises(ad.AdapterError) as hash_ctx:
+            ad.convert_paper(self.paper)
+        self.assertIn("explicit hash does not match", str(hash_ctx.exception))
+
+        # Missing Formalization Notes section in README fails closed.
+        _write(self.paper / "formalization.yaml", MINI_YAML)
+        _write(self.paper / "README.md", "# Mini\n\n## Other Section\n")
+        with self.assertRaises(ad.AdapterError) as readme_ctx:
+            ad.convert_paper(self.paper)
+        self.assertIn("Formalization Notes", str(readme_ctx.exception))
+        _write(self.paper / "README.md", "# Mini\n\n## Formalization Notes\n\n- fixture\n")
+
+        # String literal containing declaration/namespace syntax must not pollute Lean index.
+        _write(
+            self.paper / "lean" / "MiniPaper.lean",
+            'def banner : String := "\nnamespace Phantom\ntheorem fake_decl : True := trivial\n"\n'
+            "namespace RealNs\ntheorem mini_id (n : Nat) : n = n := rfl\nend RealNs\n",
+        )
+        idx = ad.index_lean(self.paper)
+        self.assertNotIn("Phantom.fake_decl", idx)
+        self.assertNotIn("fake_decl", idx)
+        self.assertIn("RealNs.mini_id", idx)
+        _write(self.paper / "lean" / "MiniPaper.lean", MINI_LEAN)
+
+        # Unknown paper_id in freeze lock is reported as missing paper directory, not removed decl.
+        missing_lock = self.tmp / "antidrift" / "missing-paper.lock.json"
+        missing_rulings = self.tmp / "antidrift" / "missing-paper.jsonl"
+        _write(
+            missing_lock,
+            json.dumps(
+                {
+                    "schema_version": ad.LOCK_SCHEMA,
+                    "hash_algorithm": "sha256",
+                    "declarations": [{**cur1, "paper_id": "9999.99999"}],
+                }
+            )
+            + "\n",
+        )
+        _write(missing_rulings, "")
+        with self.assertRaises(ad.AdapterError) as miss_ctx:
+            ad.check_freeze_lock(missing_lock, missing_rulings, [self.paper])
+        self.assertIn("missing paper directory", str(miss_ctx.exception))
+
+        # Ruling missing schema_version fails load_rulings, and rulings schema requires schema_version.
+        ruling_no_ver = self.tmp / "antidrift" / "no-ver.jsonl"
+        _write(
+            ruling_no_ver,
+            json.dumps(
+                {
+                    "declaration": "mini_id",
+                    "old_hash": cur1["decl_sha256"],
+                    "new_hash": ad.REMOVED,
+                    "reason": "test",
+                    "recommended_option": "keep frozen",
+                    "chosen_option": "keep frozen",
+                }
+            )
+            + "\n",
+        )
+        with self.assertRaises(ad.AdapterError) as ver_ctx:
+            ad.load_rulings(ruling_no_ver)
+        self.assertIn("schema_version", str(ver_ctx.exception))
+        ruling_schema = json.loads((ROOT / "antidrift" / "schema" / "rulings.schema.json").read_text())
+        self.assertIn("schema_version", ruling_schema["required"])
 
         _write(self.paper / "formalization.yaml", MINI_YAML)
         (self.paper / "lean" / "BadUtf8.lean").write_bytes(b"\xff\xfe")
         with self.assertRaises(ad.AdapterError):
             ad.index_lean(self.paper)
+        (self.paper / "lean" / "BadUtf8.lean").unlink()
+
+        # --emit-lock --paper succeeds even when an unrelated paper is malformed.
+        broken = self.tmp / "papers" / "arxiv" / "9999.88888"
+        _write(broken / "formalization.yaml", "version: v0.4\n")
+        _write(broken / "README.md", "# Broken\n")
+        emit_out = self.tmp / "single.lock.json"
+        self.assertEqual(
+            ad.main(["--root", str(self.tmp), "--emit-lock", str(emit_out), "--paper", "0000.00000"]),
+            0,
+        )
+        self.assertTrue(emit_out.exists())
 
         self.assertEqual(ad.main(["--root", str(self.tmp), "--emit-lock", str(self.tmp / "out.json"), "--paper", "../../etc"]), 1)
 

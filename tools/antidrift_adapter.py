@@ -26,6 +26,7 @@ RULING_SCHEMA = "antidrift-rulings-v1"
 HASH_RE = re.compile(r"^[0-9a-f]{64}$")
 KINDS = {"axiom", "def", "theorem", "opaque", "quot", "inductive", "ctor", "recursor"}
 RULING_FIELDS = (
+    "schema_version",
     "declaration",
     "old_hash",
     "new_hash",
@@ -33,7 +34,7 @@ RULING_FIELDS = (
     "recommended_option",
     "chosen_option",
 )
-OPTIONAL_RULING_FIELDS = ("schema_version", "paper_id")
+OPTIONAL_RULING_FIELDS = ("paper_id",)
 PAPER_ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
 AMBIGUOUS_SENTINEL: dict[str, str] = {"__ambiguous__": "1"}
 REMOVED = "removed"
@@ -378,14 +379,22 @@ def normalize_divergences(raw: Any, paper_dir: pathlib.Path, paper_id: str) -> l
             raise AdapterError(f"{paper_id}: fidelity.divergences is empty")
         if len(text) > MAX_RAW_TEXT:
             raise AdapterError(f"{paper_id}: oversized raw-text field fidelity.divergences")
-        if "README.md" not in text:
+        if not re.fullmatch(
+            r"(?:[Ss]ee\s+)?README\.md(?:\s*[,#:]\s*[Ff]ormalization[- ][Nn]otes)?\.?",
+            text,
+        ):
             raise AdapterError(
-                f"{paper_id}: fidelity.divergences string must point to README.md or use structured {{locator, sha256}} entries"
+                f"{paper_id}: fidelity.divergences string must point to README.md Formalization Notes or use structured {{locator, sha256}} entries"
             )
         if not readme.exists():
             raise AdapterError(f"{paper_id}: fidelity.divergences points to missing README.md")
+        readme_text = _read_text_fail_closed(readme, paper_id)
+        if not re.search(r"^#+\s+formalization\s+notes\b", readme_text, re.I | re.M):
+            raise AdapterError(
+                f"{paper_id}: README.md missing Formalization Notes section referenced by fidelity.divergences"
+            )
         locator = f"papers/arxiv/{paper_id}/README.md#formalization-notes"
-        return [{"locator": locator, "sha256": sha256_hex(readme.read_bytes())}]
+        return [{"locator": locator, "sha256": sha256_hex(readme_text)}]
     if isinstance(raw, list):
         out: list[dict[str, str]] = []
         for i, item in enumerate(raw):
@@ -470,6 +479,12 @@ def convert_paper(paper_dir: pathlib.Path) -> dict[str, Any]:
             explicit_hash = claim.get("sha256") if "sha256" in claim else claim.get("claim_sha256")
             if not isinstance(explicit_hash, str) or not HASH_RE.fullmatch(explicit_hash):
                 raise AdapterError(f"{paper_id}: status.claims[{i}] missing or malformed hash")
+            if isinstance(claim_text, str) and claim_text.strip():
+                expected_hash = sha256_hex(claim_text.strip())
+                if explicit_hash != expected_hash:
+                    raise AdapterError(
+                        f"{paper_id}: status.claims[{i}] explicit hash does not match claim text"
+                    )
             claim_hash = explicit_hash
         elif isinstance(claim_text, str) and claim_text.strip():
             claim_hash = sha256_hex(claim_text.strip())
@@ -581,8 +596,12 @@ def convert_repo(root: pathlib.Path) -> list[dict[str, Any]]:
     return [convert_paper(p) for p in papers]
 
 
-def _strip_lean_comments(text: str) -> str:
-    """Blank Lean ``--`` and nested ``/- ... -/`` comments while preserving newlines and literals."""
+def _strip_lean_comments(text: str, *, mask_literals: bool = False) -> str:
+    """Blank Lean ``--`` and nested ``/- ... -/`` comments while preserving offsets.
+
+    When ``mask_literals`` is true, string and char literals are also blanked with spaces
+    (preserving newlines and length) so quoted text never matches declarations or scopes.
+    """
     out: list[str] = []
     i = 0
     n = len(text)
@@ -614,9 +633,16 @@ def _strip_lean_comments(text: str) -> str:
             i += 1
             continue
         if in_str:
-            out.append(ch)
+            if mask_literals:
+                out.append("\n" if ch == "\n" else " ")
+            else:
+                out.append(ch)
             if ch == "\\" and i + 1 < n:
-                out.append(text[i + 1])
+                nxt = text[i + 1]
+                if mask_literals:
+                    out.append("\n" if nxt == "\n" else " ")
+                else:
+                    out.append(nxt)
                 i += 2
                 continue
             if ch == '"':
@@ -635,16 +661,16 @@ def _strip_lean_comments(text: str) -> str:
             continue
         if ch == '"':
             in_str = True
-            out.append(ch)
+            out.append(" " if mask_literals else ch)
             i += 1
             continue
         if ch == "'" and i + 1 < n:
             if text[i + 1] == "\\" and i + 3 < n and text[i + 3] == "'":
-                out.append(text[i : i + 4])
+                out.append("    " if mask_literals else text[i : i + 4])
                 i += 4
                 continue
             if i + 2 < n and text[i + 2] == "'" and text[i + 1] not in ("'", "\n"):
-                out.append(text[i : i + 3])
+                out.append("   " if mask_literals else text[i : i + 3])
                 i += 3
                 continue
         out.append(ch)
@@ -690,6 +716,7 @@ def _build_paper_index(
     for path in sorted(lean_root.rglob("*.lean")):
         text = _read_text_fail_closed(path, paper_dir.name)
         cleaned = _strip_lean_comments(text)
+        scan_text = _strip_lean_comments(text, mask_literals=True)
         module_name = path.stem
         modules[module_name] = {
             "kind": "def",
@@ -697,8 +724,8 @@ def _build_paper_index(
             "value_text": "",
             "path": str(path),
         }
-        decl_matches = list(DECL_RE.finditer(cleaned))
-        scope_matches = list(SCOPE_CMD_RE.finditer(cleaned))
+        decl_matches = list(DECL_RE.finditer(scan_text))
+        scope_matches = list(SCOPE_CMD_RE.finditer(scan_text))
         events: list[tuple[int, int, str, Any]] = []
         for idx_s, sm in enumerate(scope_matches):
             events.append((sm.start(), 0, "scope", sm))
@@ -974,8 +1001,14 @@ def check_freeze_lock(
     rulings = load_rulings(rulings_path)
     failures: list[str] = []
     single_paper_id = paper_dirs[0].name if len(paper_dirs) == 1 else None
+    known_paper_ids = {p.name for p in paper_dirs}
     for (paper_id, name), frozen in lock.items():
         eff_paper_id = paper_id or single_paper_id
+        if eff_paper_id is not None and eff_paper_id not in known_paper_ids:
+            failures.append(
+                f"frozen declaration references missing paper directory {eff_paper_id!r}: {name}"
+            )
+            continue
         current = current_decl_hash(paper_dirs, name, paper_id=eff_paper_id)
         old_hash = frozen["decl_sha256"]
         if current is None:
@@ -1027,7 +1060,11 @@ def main(argv: list[str] | None = None) -> int:
     args = parse_args(argv)
     root = args.root.resolve()
     try:
-        manifests = check_repo_adapter(root) if args.check or not args.emit_lock else convert_repo(root)
+        manifests: list[dict[str, Any]] = []
+        if args.check:
+            manifests = check_repo_adapter(root)
+        elif args.write or not args.emit_lock:
+            manifests = convert_repo(root)
         if args.write:
             args.write.mkdir(parents=True, exist_ok=True)
             for manifest in manifests:
@@ -1044,6 +1081,8 @@ def main(argv: list[str] | None = None) -> int:
             lock = emit_lock(paper_dir, manifest)
             args.emit_lock.parent.mkdir(parents=True, exist_ok=True)
             args.emit_lock.write_text(json.dumps(lock, indent=2) + "\n", encoding="utf-8")
+            if not args.check and not args.write:
+                manifests = [manifest]
         print(f"antidrift adapter: {len(manifests)} papers, 0 errors")
         return 0
     except AdapterError as exc:
