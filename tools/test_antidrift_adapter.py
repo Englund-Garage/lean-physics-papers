@@ -162,6 +162,115 @@ class AdapterTests(unittest.TestCase):
         self.assertIn("arXiv:0000.00000v1", manifest["source"]["locator"])
         self.assertTrue(ad.HASH_RE.fullmatch(manifest["claims"][0]["claim_sha256"]))
 
+    def test_hardened_negative_controls_and_scoping(self) -> None:
+        # 1. Raw prose in fidelity.divergences string or missing README fails closed.
+        raw_prose = MINI_YAML.replace(
+            '  divergences: "See README.md, Formalization Notes"\n',
+            '  divergences: "Model omits loss term in step 2"\n',
+        )
+        _write(self.paper / "formalization.yaml", raw_prose)
+        with self.assertRaises(ad.AdapterError):
+            ad.convert_paper(self.paper)
+        _write(self.paper / "formalization.yaml", MINI_YAML)
+        (self.paper / "README.md").unlink()
+        with self.assertRaises(ad.AdapterError):
+            ad.convert_paper(self.paper)
+        _write(self.paper / "README.md", "# Mini\n\n## Formalization Notes\n\n- fixture\n")
+
+        # 2. Empty divergence list allowed when formalization has zero divergences.
+        clean_div = MINI_YAML.replace(
+            '  divergences: "See README.md, Formalization Notes"\n',
+            "  divergences: []\n",
+        )
+        _write(self.paper / "formalization.yaml", clean_div)
+        mf_empty = ad.convert_paper(self.paper)
+        self.assertEqual(mf_empty["divergences"], [])
+
+        # 3. Qualified name must not resolve to an unrelated namespace via short-name fallback.
+        _write(
+            self.paper / "lean" / "MiniPaper.lean",
+            "namespace Other\ntheorem mini_id (n : Nat) : n = n := rfl\nend Other\n",
+        )
+        self.assertIsNone(ad.current_decl_hash([self.paper], "TargetNs.mini_id"))
+        self.assertIsNotNone(ad.current_decl_hash([self.paper], "Other.mini_id"))
+
+        # 4. Paper-scoped rulings prevent cross-paper unlocking.
+        paper2 = self.tmp / "papers" / "arxiv" / "1111.11111"
+        _write(paper2 / "formalization.yaml", MINI_YAML.replace("0000.00000", "1111.11111"))
+        _write(paper2 / "README.md", "# Mini2\n")
+        _write(paper2 / "lean" / "MiniPaper.lean", "theorem mini_id (n : Nat) : n = n := rfl\n")
+        _write(self.paper / "lean" / "MiniPaper.lean", MINI_LEAN)
+        _write(self.paper / "formalization.yaml", MINI_YAML)
+        cur1 = ad.current_decl_hash([self.paper], "mini_id", paper_id="0000.00000")
+        assert cur1 is not None
+        repo_lock = self.tmp / "antidrift" / "freeze.lock.json"
+        repo_rulings = self.tmp / "antidrift" / "rulings.jsonl"
+        _write(
+            repo_lock,
+            json.dumps(
+                {
+                    "schema_version": ad.LOCK_SCHEMA,
+                    "hash_algorithm": "sha256",
+                    "declarations": [{**cur1, "paper_id": "1111.11111"}],
+                }
+            )
+            + "\n",
+        )
+        _write(paper2 / "lean" / "MiniPaper.lean", "theorem mini_id (n : Nat) : n = n + 0 := rfl\n")
+        new2 = ad.current_decl_hash([paper2], "mini_id", paper_id="1111.11111")
+        assert new2 is not None
+        _write(
+            repo_rulings,
+            json.dumps(
+                {
+                    "schema_version": ad.RULING_SCHEMA,
+                    "paper_id": "0000.00000",
+                    "declaration": "mini_id",
+                    "old_hash": cur1["decl_sha256"],
+                    "new_hash": new2["decl_sha256"],
+                    "reason": "wrong paper",
+                    "recommended_option": "keep frozen",
+                    "chosen_option": "keep frozen",
+                }
+            )
+            + "\n",
+        )
+        with self.assertRaises(ad.AdapterError):
+            ad.check_freeze_lock(repo_lock, repo_rulings, [self.paper, paper2])
+
+        # 5. Numeric arxiv_version normalized, duplicate claim_id & claim_number=0 handled, invalid UTF-8 fail-closed, --paper traversal rejected.
+        _write(self.paper / "lean" / "MiniPaper.lean", MINI_LEAN)
+        num_ver = MINI_YAML.replace('    arxiv_version: "v1"', '    arxiv_version: "2"')
+        _write(self.paper / "formalization.yaml", num_ver)
+        self.assertIn("arXiv:0000.00000v2", ad.convert_paper(self.paper)["source"]["locator"])
+
+        yaml_zero = MINI_YAML.replace(
+            '    - decl_or_module: "mini_id"\n      claim: "Eq. (1): identity statement"',
+            '    - claim_number: 0\n      claim: "Identity"',
+        )
+        _write(self.paper / "formalization.yaml", yaml_zero)
+        mf0 = ad.convert_paper(self.paper)
+        self.assertEqual(mf0["claims"][0]["id"], "claim-0")
+        self.assertIn("Claim 0", mf0["claims"][0]["source"]["locator"])
+
+        dup_yaml = MINI_YAML + '    - decl_or_module: "mini_id"\n      claim: "Eq. (1)"\n      status: "formalized"\n'
+        _write(self.paper / "formalization.yaml", dup_yaml)
+        with self.assertRaises(ad.AdapterError):
+            ad.convert_paper(self.paper)
+
+        _write(self.paper / "formalization.yaml", MINI_YAML)
+        (self.paper / "lean" / "BadUtf8.lean").write_bytes(b"\xff\xfe")
+        with self.assertRaises(ad.AdapterError):
+            ad.index_lean(self.paper)
+
+        self.assertEqual(ad.main(["--root", str(self.tmp), "--emit-lock", str(self.tmp / "out.json"), "--paper", "../../etc"]), 1)
+
+        # 6. Comment stripping preserves apostrophes and escaped quotes, and nested comment stripping handles strings.
+        self.assertEqual(ad._strip_comment("reason: Shannon's note # real comment"), "reason: Shannon's note")
+        self.assertEqual(ad._strip_comment('doi: "10.1234/a\\"b # inside" # outer'), 'doi: "10.1234/a\\"b # inside"')
+        # Verify repo rulings.jsonl (0-byte empty file) loads cleanly.
+        self.assertEqual(ad.load_rulings(ROOT / "antidrift" / "rulings.jsonl"), [])
+
 
 if __name__ == "__main__":
     unittest.main()

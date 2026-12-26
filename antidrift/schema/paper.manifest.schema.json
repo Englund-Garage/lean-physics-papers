@@ -31,7 +31,6 @@
     },
     "divergences": {
       "type": "array",
-      "minItems": 1,
       "items": { "$ref": "#/$defs/divergence" }
     }
   },

@@ -22,6 +22,7 @@ from typing import Any
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 MANIFEST_SCHEMA = "antidrift-paper-manifest-v1"
 LOCK_SCHEMA = "antidrift-freeze-lock-v1"
+RULING_SCHEMA = "antidrift-rulings-v1"
 HASH_RE = re.compile(r"^[0-9a-f]{64}$")
 KINDS = {"axiom", "def", "theorem", "opaque", "quot", "inductive", "ctor", "recursor"}
 RULING_FIELDS = (
@@ -32,6 +33,9 @@ RULING_FIELDS = (
     "recommended_option",
     "chosen_option",
 )
+OPTIONAL_RULING_FIELDS = ("schema_version", "paper_id")
+PAPER_ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
+AMBIGUOUS_SENTINEL: dict[str, str] = {"__ambiguous__": "1"}
 REMOVED = "removed"
 MAX_RAW_TEXT = 400
 MAX_LOCATOR = 240
@@ -81,12 +85,15 @@ LOCATOR_RE = re.compile(
     r")"
 )
 DECL_RE = re.compile(
-    r"^(?:noncomputable\s+|private\s+|protected\s+)*"
+    r"^(?:@\[[^\]]*\]\s+)*(?:private\s+|protected\s+|noncomputable\s+|partial\s+|unsafe\s+)*"
     r"(theorem|lemma|def|abbrev|opaque|axiom|inductive|structure|class)\s+"
     r"([^\s:({\[]+)",
     re.M,
 )
-COMMENT_RE = re.compile(r"/-.*?-/|--[^\n]*", re.S)
+SCOPE_CMD_RE = re.compile(
+    r"^(namespace|section|end)\b(?:\s+([^\s]+))?(?:\s|$)",
+    re.M,
+)
 KIND_MAP = {
     "theorem": "theorem",
     "lemma": "theorem",
@@ -110,17 +117,53 @@ def sha256_hex(data: str | bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
 
+def _read_text_fail_closed(path: pathlib.Path, label: str) -> str:
+    try:
+        return path.read_text(encoding="utf-8")
+    except (UnicodeDecodeError, OSError) as exc:
+        raise AdapterError(f"{label}: unreadable file {path}: {exc}") from exc
+
+
 def _strip_comment(line: str) -> str:
-    in_single = in_double = False
-    out = []
+    in_single = False
+    in_double = False
+    out: list[str] = []
     i = 0
-    while i < len(line):
+    n = len(line)
+    while i < n:
         ch = line[i]
-        if ch == "'" and not in_double:
-            in_single = not in_single
-        elif ch == '"' and not in_single:
-            in_double = not in_double
-        elif ch == "#" and not in_single and not in_double:
+        if in_double:
+            out.append(ch)
+            if ch == "\\" and i + 1 < n:
+                out.append(line[i + 1])
+                i += 2
+                continue
+            if ch == '"':
+                in_double = False
+            i += 1
+            continue
+        if in_single:
+            out.append(ch)
+            if ch == "'" and i + 1 < n and line[i + 1] == "'":
+                out.append("'")
+                i += 2
+                continue
+            if ch == "'":
+                in_single = False
+            i += 1
+            continue
+        prev_is_sep = i == 0 or line[i - 1] in (" ", "\t", "[", ",", ":")
+        if ch == '"' and prev_is_sep:
+            in_double = True
+            out.append(ch)
+            i += 1
+            continue
+        if ch == "'" and prev_is_sep:
+            in_single = True
+            out.append(ch)
+            i += 1
+            continue
+        if ch == "#" and (i == 0 or line[i - 1] in (" ", "\t")):
             break
         out.append(ch)
         i += 1
@@ -131,8 +174,15 @@ def _parse_scalar(raw: str) -> Any:
     s = raw.strip()
     if s == "" or s in {"null", "Null", "~"}:
         return None if s else ""
-    if (s.startswith('"') and s.endswith('"')) or (s.startswith("'") and s.endswith("'")):
-        return s[1:-1]
+    if s == "[]":
+        return []
+    if s == "{}":
+        return {}
+    if s.startswith('"') and s.endswith('"') and len(s) >= 2:
+        inner = s[1:-1]
+        return inner.replace('\\"', '"').replace("\\\\", "\\")
+    if s.startswith("'") and s.endswith("'") and len(s) >= 2:
+        return s[1:-1].replace("''", "'")
     if s in {"true", "True"}:
         return True
     if s in {"false", "False"}:
@@ -152,17 +202,21 @@ def load_yaml(text: str) -> Any:
         indent = len(line) - len(line.lstrip(" "))
         rows.append((indent, line.strip()))
 
-    def parse_block(index: int, indent: int) -> tuple[Any, int]:
-        if index >= len(rows):
+    def parse_block(index: int, min_indent: int) -> tuple[Any, int]:
+        if index >= len(rows) or rows[index][0] < min_indent:
             return {}, index
+        block_indent = rows[index][0]
         if rows[index][1].startswith("- "):
             items: list[Any] = []
-            while index < len(rows) and rows[index][0] == indent and rows[index][1].startswith("- "):
+            while index < len(rows) and rows[index][0] == block_indent and rows[index][1].startswith("- "):
                 item_text = rows[index][1][2:]
                 index += 1
                 if item_text.endswith(":") and ": " not in item_text:
                     key = item_text[:-1].strip()
-                    child, index = parse_block(index, indent + 2)
+                    if index < len(rows) and rows[index][0] > block_indent:
+                        child, index = parse_block(index, rows[index][0])
+                    else:
+                        child = {}
                     items.append({key: child})
                 elif ": " in item_text or item_text.endswith(":"):
                     mapping: dict[str, Any] = {}
@@ -171,42 +225,52 @@ def load_yaml(text: str) -> Any:
                     rest = rest.strip()
                     if rest:
                         mapping[key] = _parse_scalar(rest)
-                    else:
-                        child, index = parse_block(index, indent + 2)
+                    elif index < len(rows) and rows[index][0] > block_indent:
+                        child, index = parse_block(index, rows[index][0])
                         mapping[key] = child
-                    while index < len(rows) and rows[index][0] > indent:
-                        if rows[index][0] != indent + 2 or rows[index][1].startswith("- "):
-                            break
-                        nested_key, _, nested_rest = rows[index][1].partition(":")
-                        nested_key = nested_key.strip()
-                        nested_rest = nested_rest.strip()
-                        index += 1
-                        if nested_rest:
-                            mapping[nested_key] = _parse_scalar(nested_rest)
-                        else:
-                            child, index = parse_block(index, indent + 4)
-                            mapping[nested_key] = child
+                    else:
+                        mapping[key] = {}
+                    if index < len(rows) and rows[index][0] > block_indent and not rows[index][1].startswith("- "):
+                        child_indent = rows[index][0]
+                        while index < len(rows) and rows[index][0] == child_indent and not rows[index][1].startswith("- "):
+                            nested_key, _, nested_rest = rows[index][1].partition(":")
+                            nested_key = nested_key.strip()
+                            nested_rest = nested_rest.strip()
+                            index += 1
+                            if nested_rest:
+                                mapping[nested_key] = _parse_scalar(nested_rest)
+                            elif index < len(rows) and rows[index][0] > child_indent:
+                                child, index = parse_block(index, rows[index][0])
+                                mapping[nested_key] = child
+                            else:
+                                mapping[nested_key] = {}
+                        if index < len(rows) and rows[index][0] > block_indent:
+                            raise AdapterError(f"YAML indentation error near {rows[index][1]!r}")
                     items.append(mapping)
                 else:
                     items.append(_parse_scalar(item_text))
             return items, index
 
         mapping = {}
-        while index < len(rows) and rows[index][0] == indent and not rows[index][1].startswith("- "):
+        while index < len(rows) and rows[index][0] == block_indent and not rows[index][1].startswith("- "):
             key, _, rest = rows[index][1].partition(":")
             key = key.strip()
             rest = rest.strip()
             index += 1
             if rest:
                 mapping[key] = _parse_scalar(rest)
-            else:
-                child, index = parse_block(index, indent + 2)
+            elif index < len(rows) and rows[index][0] > block_indent:
+                child, index = parse_block(index, rows[index][0])
                 mapping[key] = child
+            else:
+                mapping[key] = {}
         return mapping, index
 
     if not rows:
         return {}
-    value, _ = parse_block(0, rows[0][0])
+    value, end_idx = parse_block(0, rows[0][0])
+    if end_idx < len(rows):
+        raise AdapterError(f"YAML indentation error near {rows[end_idx][1]!r}")
     return value
 
 
@@ -260,6 +324,13 @@ def paper_source(meta: dict[str, Any], paper_id: str) -> dict[str, str]:
     arxiv = str(src.get("arxiv") or "").strip()
     version = str(src.get("arxiv_version") or "").strip()
     doi = str(src.get("doi") or "").strip()
+    if arxiv and version:
+        if re.fullmatch(r"\d+", version):
+            version = f"v{version}"
+        elif not re.fullmatch(r"[Vv]\d+", version):
+            raise AdapterError(f"{paper_id}: invalid arxiv_version {version!r}")
+        else:
+            version = f"v{version[1:]}"
     locator = f"arXiv:{arxiv}{version}" if arxiv else ""
     if doi:
         locator = f"{locator} doi:{doi}" if locator else f"doi:{doi}"
@@ -307,12 +378,14 @@ def normalize_divergences(raw: Any, paper_dir: pathlib.Path, paper_id: str) -> l
             raise AdapterError(f"{paper_id}: fidelity.divergences is empty")
         if len(text) > MAX_RAW_TEXT:
             raise AdapterError(f"{paper_id}: oversized raw-text field fidelity.divergences")
-        pointer = "README.md" in text or text.lower().startswith("see ")
-        locator = f"papers/arxiv/{paper_id}/README.md#formalization-notes" if pointer else text
-        if len(locator) > MAX_LOCATOR:
-            raise AdapterError(f"{paper_id}: divergence locator exceeds {MAX_LOCATOR} characters")
-        digest = sha256_hex(readme.read_bytes()) if pointer and readme.exists() else sha256_hex(locator)
-        return [{"locator": locator, "sha256": digest}]
+        if "README.md" not in text:
+            raise AdapterError(
+                f"{paper_id}: fidelity.divergences string must point to README.md or use structured {{locator, sha256}} entries"
+            )
+        if not readme.exists():
+            raise AdapterError(f"{paper_id}: fidelity.divergences points to missing README.md")
+        locator = f"papers/arxiv/{paper_id}/README.md#formalization-notes"
+        return [{"locator": locator, "sha256": sha256_hex(readme.read_bytes())}]
     if isinstance(raw, list):
         out: list[dict[str, str]] = []
         for i, item in enumerate(raw):
@@ -335,8 +408,6 @@ def normalize_divergences(raw: Any, paper_dir: pathlib.Path, paper_id: str) -> l
                     f"{paper_id}: fidelity.divergences[{i}] has malformed metadata keys {sorted(extra)}"
                 )
             out.append({"locator": locator, "sha256": digest})
-        if not out:
-            raise AdapterError(f"{paper_id}: fidelity.divergences is empty")
         return out
     raise AdapterError(f"{paper_id}: malformed divergence metadata")
 
@@ -346,7 +417,7 @@ def convert_paper(paper_dir: pathlib.Path) -> dict[str, Any]:
     yaml_path = paper_dir / "formalization.yaml"
     if not yaml_path.exists():
         raise AdapterError(f"{paper_id}: missing formalization.yaml")
-    meta = load_yaml(yaml_path.read_text(encoding="utf-8"))
+    meta = load_yaml(_read_text_fail_closed(yaml_path, paper_id))
     if not isinstance(meta, dict):
         raise AdapterError(f"{paper_id}: formalization.yaml must be a mapping")
     guard_raw_text(meta, paper_id)
@@ -374,12 +445,13 @@ def convert_paper(paper_dir: pathlib.Path) -> dict[str, Any]:
             raise AdapterError(f"{paper_id}: oversized raw-text field status.claims[{i}].claim")
         if "locator" in claim and not str(claim.get("locator") or "").strip():
             raise AdapterError(f"{paper_id}: status.claims[{i}] missing locator")
+        claim_num = claim.get("claim_number")
         refs = extract_locators(
             explicit_locator,
             claim_text,
             claim.get("decl_or_module"),
             claim.get("module"),
-            claim.get("claim_number") and f"Claim {claim.get('claim_number')}",
+            f"Claim {claim_num}" if claim_num is not None else None,
         )
         if explicit_locator:
             locator = str(explicit_locator).strip()
@@ -468,17 +540,24 @@ def validate_manifest(manifest: dict[str, Any], label: str) -> None:
     claims = manifest.get("claims")
     if not isinstance(claims, list) or not claims:
         raise AdapterError(f"{label}: claims must be a non-empty array")
+    seen_claim_ids: set[str] = set()
     for i, claim in enumerate(claims):
         src = claim.get("source") if isinstance(claim, dict) else None
         if not isinstance(claim, dict) or not isinstance(src, dict):
             raise AdapterError(f"{label}: claims[{i}] malformed")
+        cid = claim.get("id")
+        if not isinstance(cid, str) or not cid:
+            raise AdapterError(f"{label}: claims[{i}] missing id")
+        if cid in seen_claim_ids:
+            raise AdapterError(f"{label}: duplicate claim id {cid!r}")
+        seen_claim_ids.add(cid)
         if not src.get("locator") or not HASH_RE.fullmatch(str(src.get("sha256") or "")):
             raise AdapterError(f"{label}: claims[{i}] missing locator/hash")
         if not HASH_RE.fullmatch(str(claim.get("claim_sha256") or "")):
             raise AdapterError(f"{label}: claims[{i}] missing locator/hash")
     divergences = manifest.get("divergences")
-    if not isinstance(divergences, list) or not divergences:
-        raise AdapterError(f"{label}: divergences must be a non-empty array")
+    if not isinstance(divergences, list):
+        raise AdapterError(f"{label}: divergences must be an array")
     for i, item in enumerate(divergences):
         if (
             not isinstance(item, dict)
@@ -502,45 +581,202 @@ def convert_repo(root: pathlib.Path) -> list[dict[str, Any]]:
     return [convert_paper(p) for p in papers]
 
 
+def _strip_lean_comments(text: str) -> str:
+    """Blank Lean ``--`` and nested ``/- ... -/`` comments while preserving newlines and literals."""
+    out: list[str] = []
+    i = 0
+    n = len(text)
+    block_depth = 0
+    in_line = False
+    in_str = False
+    while i < n:
+        ch = text[i]
+        if in_line:
+            if ch == "\n":
+                in_line = False
+                out.append("\n")
+            else:
+                out.append(" ")
+            i += 1
+            continue
+        if block_depth > 0:
+            if text.startswith("/-", i):
+                block_depth += 1
+                out.extend((" ", " "))
+                i += 2
+                continue
+            if text.startswith("-/", i):
+                block_depth -= 1
+                out.extend((" ", " "))
+                i += 2
+                continue
+            out.append("\n" if ch == "\n" else " ")
+            i += 1
+            continue
+        if in_str:
+            out.append(ch)
+            if ch == "\\" and i + 1 < n:
+                out.append(text[i + 1])
+                i += 2
+                continue
+            if ch == '"':
+                in_str = False
+            i += 1
+            continue
+        if text.startswith("--", i):
+            in_line = True
+            out.extend((" ", " "))
+            i += 2
+            continue
+        if text.startswith("/-", i):
+            block_depth = 1
+            out.extend((" ", " "))
+            i += 2
+            continue
+        if ch == '"':
+            in_str = True
+            out.append(ch)
+            i += 1
+            continue
+        if ch == "'" and i + 1 < n:
+            if text[i + 1] == "\\" and i + 3 < n and text[i + 3] == "'":
+                out.append(text[i : i + 4])
+                i += 4
+                continue
+            if i + 2 < n and text[i + 2] == "'" and text[i + 1] not in ("'", "\n"):
+                out.append(text[i : i + 3])
+                i += 3
+                continue
+        out.append(ch)
+        i += 1
+    return "".join(out)
+
+
 def _normalize_source(text: str) -> str:
-    return re.sub(r"\s+", " ", COMMENT_RE.sub("", text)).strip()
+    return re.sub(r"\s+", " ", _strip_lean_comments(text)).strip()
 
 
-def index_lean(paper_dir: pathlib.Path) -> dict[str, dict[str, str]]:
-    found: dict[str, dict[str, str]] = {}
+def _pop_scope(stack: list[tuple[str, list[str]]], end_target: str | None) -> None:
+    if not stack:
+        return
+    if not end_target:
+        stack.pop()
+        return
+    target_segs = [s for s in end_target.split(".") if s]
+    while target_segs and stack:
+        kind, segs = stack[-1]
+        if segs == target_segs:
+            stack.pop()
+            return
+        if len(segs) > len(target_segs) and segs[-len(target_segs) :] == target_segs:
+            del segs[-len(target_segs) :]
+            return
+        if len(target_segs) > len(segs) and target_segs[-len(segs) :] == segs:
+            stack.pop()
+            del target_segs[-len(segs) :]
+            continue
+        stack.pop()
+
+
+def _build_paper_index(
+    paper_dir: pathlib.Path,
+) -> tuple[dict[str, dict[str, str]], dict[str, dict[str, str]], dict[str, dict[str, str]]]:
+    exact: dict[str, dict[str, str]] = {}
+    short_map: dict[str, dict[str, str]] = {}
+    modules: dict[str, dict[str, str]] = {}
     lean_root = paper_dir / "lean"
     if not lean_root.exists():
-        return found
-    for path in lean_root.rglob("*.lean"):
-        text = path.read_text(encoding="utf-8")
+        return exact, short_map, modules
+    for path in sorted(lean_root.rglob("*.lean")):
+        text = _read_text_fail_closed(path, paper_dir.name)
+        cleaned = _strip_lean_comments(text)
         module_name = path.stem
-        found[module_name] = {
+        modules[module_name] = {
             "kind": "def",
             "type_text": _normalize_source(text),
             "value_text": "",
             "path": str(path),
         }
-        matches = list(DECL_RE.finditer(text))
-        for i, match in enumerate(matches):
-            kind_word, name = match.group(1), match.group(2)
+        decl_matches = list(DECL_RE.finditer(cleaned))
+        scope_matches = list(SCOPE_CMD_RE.finditer(cleaned))
+        events: list[tuple[int, int, str, Any]] = []
+        for idx_s, sm in enumerate(scope_matches):
+            events.append((sm.start(), 0, "scope", sm))
+        for idx_d, dm in enumerate(decl_matches):
+            events.append((dm.start(), 1, "decl", (idx_d, dm)))
+        events.sort(key=lambda item: (item[0], item[1]))
+        stack: list[tuple[str, list[str]]] = []
+        for _, _, ev_kind, payload in events:
+            if ev_kind == "scope":
+                cmd, tgt = payload.group(1), payload.group(2)
+                if cmd == "namespace" and tgt:
+                    stack.append(("ns", [s for s in tgt.split(".") if s]))
+                elif cmd == "section":
+                    stack.append(("sec", [s for s in (tgt or "").split(".") if s]))
+                elif cmd == "end":
+                    _pop_scope(stack, tgt)
+                continue
+            i, match = payload
+            kind_word, raw_name = match.group(1), match.group(2)
             start = match.start()
-            end = matches[i + 1].start() if i + 1 < len(matches) else len(text)
-            body = text[start:end]
+            end = decl_matches[i + 1].start() if i + 1 < len(decl_matches) else len(cleaned)
+            body = cleaned[start:end]
             type_text = body
             value_text = ""
             split = re.search(r":=|\bby\b", body)
             if split:
                 type_text = body[: split.start()]
                 value_text = body[split.start() :]
+            ns_prefix = ".".join(seg for k, segs in stack if k == "ns" for seg in segs)
+            if raw_name.startswith("_root_."):
+                fqn = raw_name[7:]
+            elif ns_prefix:
+                fqn = f"{ns_prefix}.{raw_name}"
+            else:
+                fqn = raw_name
             record = {
                 "kind": KIND_MAP.get(kind_word, "def"),
-                "type_text": _normalize_source(type_text),
-                "value_text": _normalize_source(value_text),
+                "type_text": re.sub(r"\s+", " ", type_text).strip(),
+                "value_text": re.sub(r"\s+", " ", value_text).strip(),
                 "path": str(path),
             }
-            found[name] = record
-            found[name.split(".")[-1]] = record
-    return found
+            if fqn in exact:
+                exact[fqn] = AMBIGUOUS_SENTINEL
+            else:
+                exact[fqn] = record
+            short_nm = fqn.split(".")[-1]
+            if short_nm in short_map:
+                short_map[short_nm] = AMBIGUOUS_SENTINEL
+            else:
+                short_map[short_nm] = record
+    return exact, short_map, modules
+
+
+def index_lean(paper_dir: pathlib.Path) -> dict[str, dict[str, str]]:
+    exact, _short_map, modules = _build_paper_index(paper_dir)
+    out = dict(modules)
+    for k, v in exact.items():
+        if v is not AMBIGUOUS_SENTINEL:
+            out[k] = v
+    return out
+
+
+def _resolve_in_paper(paper_dir: pathlib.Path, name: str) -> dict[str, str] | None:
+    exact, short_map, modules = _build_paper_index(paper_dir)
+    if name in exact:
+        rec = exact[name]
+        if rec is AMBIGUOUS_SENTINEL:
+            raise AdapterError(f"{paper_dir.name}: ambiguous declaration {name!r}")
+        return rec
+    if "." not in name:
+        if name in short_map:
+            rec = short_map[name]
+            if rec is AMBIGUOUS_SENTINEL:
+                raise AdapterError(f"{paper_dir.name}: ambiguous short declaration name {name!r}")
+            return rec
+        if name in modules:
+            return modules[name]
+    return None
 
 
 def hash_declaration(name: str, record: dict[str, str]) -> dict[str, Any]:
@@ -562,19 +798,23 @@ def hash_declaration(name: str, record: dict[str, str]) -> dict[str, Any]:
     }
 
 
-def emit_lock(paper_dir: pathlib.Path, manifest: dict[str, Any]) -> dict[str, Any]:
-    index = index_lean(paper_dir)
+def emit_lock(
+    paper_dir: pathlib.Path, manifest: dict[str, Any], *, include_paper_id: bool = False
+) -> dict[str, Any]:
     decls: list[dict[str, Any]] = []
     seen: set[str] = set()
     for claim in manifest["claims"]:
         for name in claim["lean_names"]:
             if name in seen or name.startswith("("):
                 continue
-            record = index.get(name) or index.get(name.split(".")[-1])
+            record = _resolve_in_paper(paper_dir, name)
             if record is None:
                 continue
             seen.add(name)
-            decls.append(hash_declaration(name, record))
+            entry = hash_declaration(name, record)
+            if include_paper_id:
+                entry["paper_id"] = paper_dir.name
+            decls.append(entry)
     if not decls:
         raise AdapterError(f"{paper_dir.name}: no resolvable Lean names to freeze")
     return {
@@ -584,7 +824,7 @@ def emit_lock(paper_dir: pathlib.Path, manifest: dict[str, Any]) -> dict[str, An
     }
 
 
-def validate_lock(data: Any, path: pathlib.Path) -> dict[str, dict[str, Any]]:
+def validate_lock(data: Any, path: pathlib.Path) -> dict[tuple[str | None, str], dict[str, Any]]:
     if not isinstance(data, dict):
         raise AdapterError(f"{path} must be a JSON object")
     extra = set(data) - {"schema_version", "hash_algorithm", "declarations"}
@@ -595,13 +835,14 @@ def validate_lock(data: Any, path: pathlib.Path) -> dict[str, dict[str, Any]]:
     if data.get("hash_algorithm") != "sha256":
         raise AdapterError(f"{path} hash_algorithm must be sha256")
     decls = data.get("declarations")
-    if not isinstance(decls, list) or not decls:
-        raise AdapterError(f"{path} declarations must be a non-empty array")
-    frozen: dict[str, dict[str, Any]] = {}
+    if not isinstance(decls, list):
+        raise AdapterError(f"{path} declarations must be an array")
+    frozen: dict[tuple[str | None, str], dict[str, Any]] = {}
     for i, item in enumerate(decls):
         if not isinstance(item, dict):
             raise AdapterError(f"{path} declarations[{i}] must be an object")
         extra_item = set(item) - {
+            "paper_id",
             "name",
             "kind",
             "status",
@@ -611,10 +852,14 @@ def validate_lock(data: Any, path: pathlib.Path) -> dict[str, dict[str, Any]]:
         }
         if extra_item:
             raise AdapterError(f"{path} declarations[{i}] has unexpected keys: {sorted(extra_item)}")
+        paper_id = item.get("paper_id")
+        if paper_id is not None and (not isinstance(paper_id, str) or not paper_id):
+            raise AdapterError(f"{path} declarations[{i}] paper_id must be a non-empty string")
         name = item.get("name")
         if not isinstance(name, str) or not name:
             raise AdapterError(f"{path} declarations[{i}] needs a non-empty name")
-        if name in frozen:
+        lock_key = (paper_id, name)
+        if lock_key in frozen:
             raise AdapterError(f"{path} duplicates frozen declaration {name}")
         if item.get("kind") not in KINDS:
             raise AdapterError(f"{path} {name} has invalid kind {item.get('kind')!r}")
@@ -628,7 +873,14 @@ def validate_lock(data: Any, path: pathlib.Path) -> dict[str, dict[str, Any]]:
             not isinstance(value_hash, str) or not HASH_RE.fullmatch(value_hash)
         ):
             raise AdapterError(f"{path} {name} value_sha256 must be a lowercase SHA-256 hex digest")
-        frozen[name] = item
+        expected_payload = json.dumps(
+            ["decl", name, item["kind"], item["type_sha256"], value_hash],
+            separators=(",", ":"),
+            ensure_ascii=False,
+        )
+        if sha256_hex(expected_payload) != item["decl_sha256"]:
+            raise AdapterError(f"{path} {name} decl_sha256 does not match kind/type/value payload")
+        frozen[lock_key] = item
     return frozen
 
 
@@ -636,7 +888,8 @@ def load_rulings(path: pathlib.Path) -> list[dict[str, Any]]:
     if not path.exists():
         return []
     rulings: list[dict[str, Any]] = []
-    for lineno, raw in enumerate(path.read_text(encoding="utf-8").splitlines(), start=1):
+    text = _read_text_fail_closed(path, str(path))
+    for lineno, raw in enumerate(text.splitlines(), start=1):
         line = raw.strip()
         if not line:
             continue
@@ -646,12 +899,16 @@ def load_rulings(path: pathlib.Path) -> list[dict[str, Any]]:
             raise AdapterError(f"{path}:{lineno}: invalid JSON: {exc}") from exc
         if not isinstance(item, dict):
             raise AdapterError(f"{path}:{lineno}: ruling must be a JSON object")
-        extra = set(item) - set(RULING_FIELDS)
+        extra = set(item) - (set(RULING_FIELDS) | set(OPTIONAL_RULING_FIELDS))
         if extra:
             raise AdapterError(f"{path}:{lineno}: unexpected keys {sorted(extra)}")
         missing = [field for field in RULING_FIELDS if field not in item]
         if missing:
             raise AdapterError(f"{path}:{lineno}: missing fields {missing}")
+        if "schema_version" in item and item["schema_version"] != RULING_SCHEMA:
+            raise AdapterError(f"{path}:{lineno}: schema_version must be {RULING_SCHEMA}")
+        if "paper_id" in item and (not isinstance(item["paper_id"], str) or not item["paper_id"]):
+            raise AdapterError(f"{path}:{lineno}: paper_id must be a non-empty string")
         if not isinstance(item["declaration"], str) or not item["declaration"]:
             raise AdapterError(f"{path}:{lineno}: declaration must be a non-empty string")
         if not HASH_RE.fullmatch(str(item["old_hash"])):
@@ -667,9 +924,19 @@ def load_rulings(path: pathlib.Path) -> list[dict[str, Any]]:
 
 
 def matching_ruling(
-    rulings: list[dict[str, Any]], declaration: str, old_hash: str, new_hash: str
+    rulings: list[dict[str, Any]],
+    declaration: str,
+    old_hash: str,
+    new_hash: str,
+    *,
+    paper_id: str | None = None,
 ) -> dict[str, Any] | None:
     for ruling in rulings:
+        r_paper = ruling.get("paper_id")
+        if r_paper is not None and paper_id is not None and r_paper != paper_id:
+            continue
+        if r_paper is not None and paper_id is None:
+            continue
         if (
             ruling["declaration"] == declaration
             and ruling["old_hash"] == old_hash
@@ -679,14 +946,18 @@ def matching_ruling(
     return None
 
 
-def current_decl_hash(paper_dirs: list[pathlib.Path], name: str) -> dict[str, Any] | None:
-    short = name.split(".")[-1]
-    for paper_dir in paper_dirs:
-        index = index_lean(paper_dir)
-        record = index.get(name) or index.get(short)
+def current_decl_hash(
+    paper_dirs: list[pathlib.Path], name: str, paper_id: str | None = None
+) -> dict[str, Any] | None:
+    scoped_dirs = [p for p in paper_dirs if paper_id is None or p.name == paper_id]
+    matches: list[dict[str, Any]] = []
+    for paper_dir in scoped_dirs:
+        record = _resolve_in_paper(paper_dir, name)
         if record is not None:
-            return hash_declaration(name, record)
-    return None
+            matches.append(hash_declaration(name, record))
+    if len(matches) > 1 and paper_id is None:
+        raise AdapterError(f"ambiguous declaration {name!r} across multiple papers; scope with paper_id")
+    return matches[0] if matches else None
 
 
 def check_freeze_lock(
@@ -694,34 +965,30 @@ def check_freeze_lock(
     rulings_path: pathlib.Path,
     paper_dirs: list[pathlib.Path],
 ) -> None:
+    if not lock_path.exists():
+        raise AdapterError(f"missing file: {lock_path}")
     try:
-        lock = validate_lock(json.loads(lock_path.read_text(encoding="utf-8")), lock_path)
-    except FileNotFoundError as exc:
-        raise AdapterError(f"missing file: {lock_path}") from exc
+        lock = validate_lock(json.loads(_read_text_fail_closed(lock_path, str(lock_path))), lock_path)
     except json.JSONDecodeError as exc:
         raise AdapterError(f"invalid JSON in {lock_path}: {exc}") from exc
     rulings = load_rulings(rulings_path)
     failures: list[str] = []
-    for name, frozen in lock.items():
-        current = current_decl_hash(paper_dirs, name)
+    single_paper_id = paper_dirs[0].name if len(paper_dirs) == 1 else None
+    for (paper_id, name), frozen in lock.items():
+        eff_paper_id = paper_id or single_paper_id
+        current = current_decl_hash(paper_dirs, name, paper_id=eff_paper_id)
         old_hash = frozen["decl_sha256"]
         if current is None:
-            if matching_ruling(rulings, name, old_hash, REMOVED) is None:
+            if matching_ruling(rulings, name, old_hash, REMOVED, paper_id=eff_paper_id) is None:
                 failures.append(f"frozen declaration removed without ruling: {name}")
             continue
         new_hash = current["decl_sha256"]
         if new_hash != old_hash:
-            if matching_ruling(rulings, name, old_hash, new_hash) is None:
+            if matching_ruling(rulings, name, old_hash, new_hash, paper_id=eff_paper_id) is None:
                 failures.append(
                     f"frozen declaration hash changed without ruling: {name} "
                     f"(old_hash={old_hash} new_hash={new_hash})"
                 )
-        elif (
-            frozen["kind"] != current["kind"]
-            or frozen["type_sha256"] != current["type_sha256"]
-            or frozen.get("value_sha256") != current.get("value_sha256")
-        ):
-            failures.append(f"frozen declaration {name} kind/type/value hashes do not match the lock")
     if failures:
         raise AdapterError("freeze gate FAILED:\n  - " + "\n  - ".join(failures))
 
@@ -767,9 +1034,12 @@ def main(argv: list[str] | None = None) -> int:
                 out = args.write / f"{manifest['paper_id']}.manifest.json"
                 out.write_text(json.dumps(manifest, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
         if args.emit_lock:
-            if not args.paper:
-                raise AdapterError("--emit-lock requires --paper")
-            paper_dir = root / "papers" / "arxiv" / args.paper
+            if not args.paper or not PAPER_ID_RE.fullmatch(args.paper) or args.paper in {".", ".."}:
+                raise AdapterError("--emit-lock requires a valid single-segment --paper id")
+            arxiv_root = (root / "papers" / "arxiv").resolve()
+            paper_dir = (arxiv_root / args.paper).resolve()
+            if not paper_dir.is_relative_to(arxiv_root) or paper_dir == arxiv_root:
+                raise AdapterError(f"invalid --paper path: {args.paper}")
             manifest = convert_paper(paper_dir)
             lock = emit_lock(paper_dir, manifest)
             args.emit_lock.parent.mkdir(parents=True, exist_ok=True)
