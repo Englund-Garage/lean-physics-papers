@@ -152,9 +152,24 @@ class AdapterTests(unittest.TestCase):
         ad.check_freeze_lock(lock_path, rulings_path, [self.paper])
 
     def test_unlocked_repo_skips_freeze(self) -> None:
+        repo_lock = self.tmp / "antidrift" / "freeze.lock.json"
+        paper_lock = self.paper / "antidrift" / "freeze.lock.json"
+        self.assertEqual(repo_lock, self.tmp / "antidrift" / "freeze.lock.json")
+        self.assertFalse(repo_lock.exists())
+        self.assertFalse(paper_lock.exists())
         manifests = ad.check_repo_adapter(self.tmp)
         self.assertEqual(len(manifests), 1)
-        self.assertFalse((self.tmp / "antidrift" / "freeze.lock.json").exists())
+        self.assertFalse(repo_lock.exists())
+        self.assertFalse(paper_lock.exists())
+        # A lock at either path the checker actually reads must be enforced.
+        _write(paper_lock, "{}\n")
+        with self.assertRaises(ad.AdapterError):
+            ad.check_repo_adapter(self.tmp)
+        paper_lock.unlink()
+        _write(repo_lock, "{}\n")
+        with self.assertRaises(ad.AdapterError):
+            ad.check_repo_adapter(self.tmp)
+        repo_lock.unlink()
 
     def test_generated_manifest_omits_claim_prose(self) -> None:
         manifest = ad.convert_paper(self.paper)
@@ -185,6 +200,17 @@ class AdapterTests(unittest.TestCase):
             ad.convert_paper(self.paper)
         _write(self.paper / "README.md", "# Mini\n\n## Formalization Notes\n\n- fixture\n")
 
+        # Structured divergence entries must carry an explicit sha256; do not hash the locator.
+        missing_div_hash = MINI_YAML.replace(
+            '  divergences: "See README.md, Formalization Notes"\n',
+            '  divergences:\n    - locator: "arXiv:0000.00000v1 Eq. (1)"\n',
+        )
+        _write(self.paper / "formalization.yaml", missing_div_hash)
+        with self.assertRaises(ad.AdapterError) as div_hash_ctx:
+            ad.convert_paper(self.paper)
+        self.assertIn("missing locator/hash", str(div_hash_ctx.exception))
+        _write(self.paper / "formalization.yaml", MINI_YAML)
+
         # 2. Empty divergence list allowed when formalization has zero divergences.
         clean_div = MINI_YAML.replace(
             '  divergences: "See README.md, Formalization Notes"\n',
@@ -201,6 +227,19 @@ class AdapterTests(unittest.TestCase):
         )
         self.assertIsNone(ad.current_decl_hash([self.paper], "TargetNs.mini_id"))
         self.assertIsNotNone(ad.current_decl_hash([self.paper], "Other.mini_id"))
+
+        # noncomputable section is a scope: a later bare end must not pop the namespace.
+        _write(
+            self.paper / "lean" / "MiniPaper.lean",
+            "namespace P2009_13029.Ham\n"
+            "noncomputable section\n"
+            "theorem inside_ham (n : Nat) : n = n := rfl\n"
+            "end\n"
+            "theorem after_section (n : Nat) : n = n := rfl\n"
+            "end P2009_13029.Ham\n",
+        )
+        self.assertIsNotNone(ad.current_decl_hash([self.paper], "P2009_13029.Ham.inside_ham"))
+        self.assertIsNotNone(ad.current_decl_hash([self.paper], "P2009_13029.Ham.after_section"))
 
         # 4. Paper-scoped rulings prevent cross-paper unlocking.
         paper2 = self.tmp / "papers" / "arxiv" / "1111.11111"
@@ -318,6 +357,25 @@ class AdapterTests(unittest.TestCase):
         with self.assertRaises(ad.AdapterError) as miss_ctx:
             ad.check_freeze_lock(missing_lock, missing_rulings, [self.paper])
         self.assertIn("missing paper directory", str(miss_ctx.exception))
+
+        # Lock entries must include the required value_sha256 key, even when the value is null.
+        lock_missing_value = dict(cur1)
+        lock_missing_value.pop("value_sha256", None)
+        missing_value_lock = self.tmp / "antidrift" / "missing-value.lock.json"
+        _write(
+            missing_value_lock,
+            json.dumps(
+                {
+                    "schema_version": ad.LOCK_SCHEMA,
+                    "hash_algorithm": "sha256",
+                    "declarations": [lock_missing_value],
+                }
+            )
+            + "\n",
+        )
+        with self.assertRaises(ad.AdapterError) as value_ctx:
+            ad.validate_lock(json.loads(missing_value_lock.read_text()), missing_value_lock)
+        self.assertIn("value_sha256", str(value_ctx.exception))
 
         # Ruling missing schema_version fails load_rulings, and rulings schema requires schema_version.
         ruling_no_ver = self.tmp / "antidrift" / "no-ver.jsonl"

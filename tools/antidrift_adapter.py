@@ -92,7 +92,7 @@ DECL_RE = re.compile(
     re.M,
 )
 SCOPE_CMD_RE = re.compile(
-    r"^(namespace|section|end)\b(?:\s+([^\s]+))?(?:\s|$)",
+    r"^(?:(?:private|protected|noncomputable)\s+)*(namespace|section|end)\b(?:\s+([^\s]+))?(?:\s|$)",
     re.M,
 )
 KIND_MAP = {
@@ -406,9 +406,9 @@ def normalize_divergences(raw: Any, paper_dir: pathlib.Path, paper_id: str) -> l
             locator = locator.strip()
             if len(locator) > MAX_LOCATOR:
                 raise AdapterError(f"{paper_id}: divergence locator exceeds {MAX_LOCATOR} characters")
+            if "sha256" not in item:
+                raise AdapterError(f"{paper_id}: fidelity.divergences[{i}] missing locator/hash")
             digest = item.get("sha256")
-            if digest is None:
-                digest = sha256_hex(locator)
             if not isinstance(digest, str) or not HASH_RE.fullmatch(digest):
                 raise AdapterError(f"{paper_id}: fidelity.divergences[{i}] missing or malformed hash")
             extra = set(item) - {"locator", "sha256"}
@@ -895,6 +895,8 @@ def validate_lock(data: Any, path: pathlib.Path) -> dict[tuple[str | None, str],
         for field in ("type_sha256", "decl_sha256"):
             if not isinstance(item.get(field), str) or not HASH_RE.fullmatch(item[field]):
                 raise AdapterError(f"{path} {name} {field} must be a lowercase SHA-256 hex digest")
+        if "value_sha256" not in item:
+            raise AdapterError(f"{path} {name} missing required value_sha256")
         value_hash = item.get("value_sha256")
         if value_hash is not None and (
             not isinstance(value_hash, str) or not HASH_RE.fullmatch(value_hash)
