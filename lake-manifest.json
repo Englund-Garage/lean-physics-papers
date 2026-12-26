@@ -3,7 +3,7 @@
  "packagesDir": ".lake/packages",
  "packages": [
   {
-   "url": "https://github.com/Englund-Garage/foundation-ax",
+   "url": "https://github.com/aadarwal/foundation-ax",
    "type": "git",
    "subDir": null,
    "scope": "",

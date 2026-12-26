@@ -1,0 +1,33 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Englund-Garage/lean-physics-papers/antidrift/schema/rulings.schema.json",
+  "title": "antidrift rulings.jsonl entry",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "declaration",
+    "old_hash",
+    "new_hash",
+    "reason",
+    "recommended_option",
+    "chosen_option"
+  ],
+  "properties": {
+    "schema_version": { "const": "antidrift-rulings-v1" },
+    "paper_id": { "type": "string", "minLength": 1 },
+    "declaration": { "type": "string", "minLength": 1 },
+    "old_hash": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "new_hash": {
+      "oneOf": [
+        { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+        { "const": "removed" }
+      ]
+    },
+    "reason": { "type": "string", "minLength": 1 },
+    "recommended_option": { "type": "string", "minLength": 1 },
+    "chosen_option": { "type": "string", "minLength": 1 }
+  }
+}
