@@ -82,6 +82,7 @@ LOCATOR_RE = re.compile(
     r"|Apps?\.?\s*[A-F](?:\.\d+)?"
     r"|Conjecture\s+\d+"
     r"|Claims?\s+\d+(?:\s*[–-]\s*\d+)?"
+    r"|(?:Theorem|Lemma|Proposition|Corollary|Definition|Remark|Fig(?:ure)?|Table)\s+[A-Z0-9]+(?:\.\d+)*"
     r"|p\.\s*\d+"
     r")"
 )
@@ -240,7 +241,10 @@ def load_yaml(text: str) -> Any:
                             index += 1
                             if nested_rest:
                                 mapping[nested_key] = _parse_scalar(nested_rest)
-                            elif index < len(rows) and rows[index][0] > child_indent:
+                            elif index < len(rows) and (
+                                rows[index][0] > child_indent
+                                or (rows[index][0] == child_indent and rows[index][1].startswith("- "))
+                            ):
                                 child, index = parse_block(index, rows[index][0])
                                 mapping[nested_key] = child
                             else:
@@ -260,7 +264,10 @@ def load_yaml(text: str) -> Any:
             index += 1
             if rest:
                 mapping[key] = _parse_scalar(rest)
-            elif index < len(rows) and rows[index][0] > block_indent:
+            elif index < len(rows) and (
+                rows[index][0] > block_indent
+                or (rows[index][0] == block_indent and rows[index][1].startswith("- "))
+            ):
                 child, index = parse_block(index, rows[index][0])
                 mapping[key] = child
             else:
@@ -464,6 +471,10 @@ def convert_paper(paper_dir: pathlib.Path) -> dict[str, Any]:
         )
         if explicit_locator:
             locator = str(explicit_locator).strip()
+            if not LOCATOR_RE.search(locator):
+                raise AdapterError(
+                    f"{paper_id}: status.claims[{i}] explicit locator must include a citation/equation/section reference"
+                )
         elif refs:
             locator = f"{source['locator']} | {'; '.join(refs)}"
         elif source.get("locator"):
@@ -689,19 +700,22 @@ def _pop_scope(stack: list[tuple[str, list[str]]], end_target: str | None) -> No
         stack.pop()
         return
     target_segs = [s for s in end_target.split(".") if s]
-    while target_segs and stack:
-        kind, segs = stack[-1]
+    candidate = [(k, list(segs)) for k, segs in stack]
+    while target_segs and candidate:
+        kind, segs = candidate[-1]
         if segs == target_segs:
-            stack.pop()
+            candidate.pop()
+            stack[:] = candidate
             return
         if len(segs) > len(target_segs) and segs[-len(target_segs) :] == target_segs:
             del segs[-len(target_segs) :]
+            stack[:] = candidate
             return
         if len(target_segs) > len(segs) and target_segs[-len(segs) :] == segs:
-            stack.pop()
+            candidate.pop()
             del target_segs[-len(segs) :]
             continue
-        stack.pop()
+        candidate.pop()
 
 
 def _build_paper_index(
@@ -836,7 +850,7 @@ def emit_lock(
                 continue
             record = _resolve_in_paper(paper_dir, name)
             if record is None:
-                continue
+                raise AdapterError(f"{paper_dir.name}: unresolvable Lean name {name!r} in emit_lock")
             seen.add(name)
             entry = hash_declaration(name, record)
             if include_paper_id:
@@ -993,6 +1007,8 @@ def check_freeze_lock(
     lock_path: pathlib.Path,
     rulings_path: pathlib.Path,
     paper_dirs: list[pathlib.Path],
+    *,
+    extra_rulings_paths: list[pathlib.Path] | None = None,
 ) -> None:
     if not lock_path.exists():
         raise AdapterError(f"missing file: {lock_path}")
@@ -1000,7 +1016,18 @@ def check_freeze_lock(
         lock = validate_lock(json.loads(_read_text_fail_closed(lock_path, str(lock_path))), lock_path)
     except json.JSONDecodeError as exc:
         raise AdapterError(f"invalid JSON in {lock_path}: {exc}") from exc
-    rulings = load_rulings(rulings_path)
+    rulings = list(load_rulings(rulings_path))
+    for extra_path in extra_rulings_paths or ():
+        paper_owner = extra_path.parent.parent.name
+        for item in load_rulings(extra_path):
+            r_paper = item.get("paper_id")
+            if r_paper is not None and r_paper != paper_owner:
+                raise AdapterError(
+                    f"{extra_path}: paper_id {r_paper!r} does not match owning paper {paper_owner!r}"
+                )
+            scoped = dict(item)
+            scoped.setdefault("paper_id", paper_owner)
+            rulings.append(scoped)
     failures: list[str] = []
     single_paper_id = paper_dirs[0].name if len(paper_dirs) == 1 else None
     known_paper_ids = {p.name for p in paper_dirs}
@@ -1043,8 +1070,14 @@ def discover_locks(root: pathlib.Path) -> list[tuple[pathlib.Path, pathlib.Path,
 
 def check_repo_adapter(root: pathlib.Path) -> list[dict[str, Any]]:
     manifests = convert_repo(root)
+    repo_lock = (root / "antidrift" / "freeze.lock.json").resolve()
     for lock_path, rulings_path, papers in discover_locks(root):
-        check_freeze_lock(lock_path, rulings_path, papers)
+        extra = (
+            [p / "antidrift" / "rulings.jsonl" for p in papers]
+            if lock_path.resolve() == repo_lock
+            else None
+        )
+        check_freeze_lock(lock_path, rulings_path, papers, extra_rulings_paths=extra)
     return manifests
 
 

@@ -244,7 +244,7 @@ class AdapterTests(unittest.TestCase):
         # 4. Paper-scoped rulings prevent cross-paper unlocking.
         paper2 = self.tmp / "papers" / "arxiv" / "1111.11111"
         _write(paper2 / "formalization.yaml", MINI_YAML.replace("0000.00000", "1111.11111"))
-        _write(paper2 / "README.md", "# Mini2\n")
+        _write(paper2 / "README.md", "# Mini2\n\n## Formalization Notes\n\n- fixture 2\n")
         _write(paper2 / "lean" / "MiniPaper.lean", "theorem mini_id (n : Nat) : n = n := rfl\n")
         _write(self.paper / "lean" / "MiniPaper.lean", MINI_LEAN)
         _write(self.paper / "formalization.yaml", MINI_YAML)
@@ -415,6 +415,79 @@ class AdapterTests(unittest.TestCase):
             0,
         )
         self.assertTrue(emit_out.exists())
+        shutil.rmtree(broken, ignore_errors=True)
+
+        # Same-indent YAML sequences under mapping keys parse cleanly.
+        same_indent_yaml = MINI_YAML.replace("  - title:", "- title:").replace("    arxiv:", "  arxiv:").replace("    arxiv_version:", "  arxiv_version:").replace("    doi:", "  doi:")
+        same_indent_yaml = same_indent_yaml.replace("    - \"propext\"", "  - \"propext\"").replace("    - \"Classical.choice\"", "  - \"Classical.choice\"").replace("    - \"Quot.sound\"", "  - \"Quot.sound\"")
+        _write(self.paper / "formalization.yaml", same_indent_yaml)
+        self.assertEqual(ad.convert_paper(self.paper)["paper_id"], "0000.00000")
+        _write(self.paper / "formalization.yaml", MINI_YAML)
+
+        # Unmatched `end` does not wipe enclosing namespaces.
+        _write(
+            self.paper / "lean" / "MiniPaper.lean",
+            "namespace OuterNs\nend NonExistent\ntheorem kept_ns (n : Nat) : n = n := rfl\nend OuterNs\n",
+        )
+        self.assertIsNotNone(ad.current_decl_hash([self.paper], "OuterNs.kept_ns"))
+        _write(self.paper / "lean" / "MiniPaper.lean", MINI_LEAN)
+
+        # emit_lock fails closed if any non-parenthetical Lean name does not resolve.
+        bad_decl_yaml = MINI_YAML.replace('decl_or_module: "mini_id"', 'decl_or_module: "missing_decl"')
+        _write(self.paper / "formalization.yaml", bad_decl_yaml)
+        bad_mf = ad.convert_paper(self.paper)
+        with self.assertRaises(ad.AdapterError) as emit_ctx:
+            ad.emit_lock(self.paper, bad_mf)
+        self.assertIn("unresolvable Lean name", str(emit_ctx.exception))
+        _write(self.paper / "formalization.yaml", MINI_YAML)
+
+        # Explicit locator without a structural citation/equation/section reference fails closed.
+        bad_loc_yaml = MINI_YAML.replace(
+            '      claim: "Eq. (1): identity statement"\n',
+            '      locator: "arbitrary prose with no citation reference"\n      sha256: "' + ("a" * 64) + '"\n',
+        )
+        _write(self.paper / "formalization.yaml", bad_loc_yaml)
+        with self.assertRaises(ad.AdapterError) as loc_ctx:
+            ad.convert_paper(self.paper)
+        self.assertIn("explicit locator", str(loc_ctx.exception))
+        _write(self.paper / "formalization.yaml", MINI_YAML)
+
+        # Repo-level freeze lock consults per-paper rulings.jsonl when repo rulings.jsonl is empty.
+        _write(self.paper / "lean" / "MiniPaper.lean", "theorem mini_id (n : Nat) : n = n + 0 := rfl\n")
+        mutated_cur = ad.current_decl_hash([self.paper], "mini_id", paper_id="0000.00000")
+        assert mutated_cur is not None
+        _write(
+            repo_lock,
+            json.dumps(
+                {
+                    "schema_version": ad.LOCK_SCHEMA,
+                    "hash_algorithm": "sha256",
+                    "declarations": [{**cur1, "paper_id": "0000.00000"}],
+                }
+            )
+            + "\n",
+        )
+        _write(repo_rulings, "")
+        _write(
+            self.paper / "antidrift" / "rulings.jsonl",
+            json.dumps(
+                {
+                    "schema_version": ad.RULING_SCHEMA,
+                    "declaration": "mini_id",
+                    "old_hash": cur1["decl_sha256"],
+                    "new_hash": mutated_cur["decl_sha256"],
+                    "reason": "paper-local authorized change",
+                    "recommended_option": "update lock",
+                    "chosen_option": "update lock",
+                }
+            )
+            + "\n",
+        )
+        ad.check_repo_adapter(self.tmp)
+        repo_lock.unlink()
+        repo_rulings.unlink()
+        (self.paper / "antidrift" / "rulings.jsonl").unlink()
+        _write(self.paper / "lean" / "MiniPaper.lean", MINI_LEAN)
 
         self.assertEqual(ad.main(["--root", str(self.tmp), "--emit-lock", str(self.tmp / "out.json"), "--paper", "../../etc"]), 1)
 
