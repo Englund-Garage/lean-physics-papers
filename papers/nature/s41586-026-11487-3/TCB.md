@@ -66,10 +66,20 @@ measurements at distinct exact times is inferred.
 
 ## 3. Trust and assumptions
 
-Lean 4.36.0 kernel, propext, Classical.choice and Quot.sound. Unchanged
-lake-manifest.json pins foundation-ax fa2a566aecdf80621db2e64b079cd89a330d7c75,
+The proofs rely on the Lean 4.36.0 kernel, propext, Classical.choice and
+Quot.sound. The [Lake manifest](../../../lake-manifest.json) pins
+QITFoundation (foundation-ax) at fa2a566aecdf80621db2e64b079cd89a330d7c75,
 AxQMLib 1bc3602193961227cad4f5fd3ae794fb584c05b6 and Mathlib
 8b36beaad4bfbdbc36285e5df5e95964af6b2545. This library imports Mathlib.
+
+Since the [receipt](formalization_receipt.json) source commit, the
+QITFoundation fetch URL has changed to a
+[public mirror](https://github.com/aadarwal/foundation-ax/tree/fa2a566aecdf80621db2e64b079cd89a330d7c75)
+because the original URL required authentication on public CI runners.
+All 11 package revisions remain unchanged. The pinned commit fetched
+from the mirror has Git tree `25ebba1e7f804ff6c919b6fe271da4afc66d02c6`.
+A fresh checkout depends on the mirror continuing to serve that commit.
+
 Lean's bundled leanchecker replays the paper module against compiled imports
 using the same kernel. It is not an independent kernel implementation.
 
