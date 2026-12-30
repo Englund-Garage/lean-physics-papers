@@ -76,3 +76,44 @@ class PrecisionTests(unittest.TestCase):
     def test_reject_partial_numeric_match(self):
         with self.assertRaises(ValueError):
             self.check(self.flow.replace("1.7–10.5", "11.7–10.5"))
+
+    def test_every_report_assignment_is_checked(self):
+        original = self.lean
+        start = original.index("def reported : Report where")
+        end = original.index("def pdfSha256", start)
+        fields = re.findall(r"^  (\w+) := .+$", original[start:end], re.M)
+        self.assertEqual(len(set(fields)), 29)
+        for name in fields:
+            with self.subTest(field=name), self.assertRaisesRegex(ValueError, name):
+                self.lean = original.replace(f"  {name} := ", f"  {name} := 0 -- ")
+                self.check(self.flow)
+
+    def test_report_coverage(self):
+        self.lean = self.lean.replace("structure Report where", "structure Report where\n  extra : ℚ")
+        with self.assertRaisesRegex(ValueError, "coverage"):
+            self.check(self.flow)
+
+    def test_report_source_changes(self):
+        for text, field in (("1,540 nm, representing", "ilwSampleNmHz"),
+                            ("1,550 nm, providing", "vernierQAtNm"),
+                            ("0.14–0.53 MHz", "slopesMHzPerV"),
+                            ("25-µm centre-to-centre", "spacingUm"),
+                            ("2 kHz and 50 kHz offset", "trnBandHz")):
+            with self.subTest(text=text), self.assertRaisesRegex(ValueError, field):
+                self.check(self.flow.replace(text, "changed"))
+
+    def test_report_json_changes(self):
+        targets = self.metrics["targets"]
+        device = targets["T4_device_metrics"]
+        for obj, key, bad, field in (
+            (device["coil_4m"], "loaded_Q", 2800000, "coilQ"),
+            (device["packaged_hybrid_ectl"], "flw_hz", 6.7, "packagedFlwHz"),
+            (device["vernier_rings"], "at_wavelength_nm", 1532, "vernierQAtNm"),
+            (targets["T3_thermal_decorrelation"], "nu_c_hz_approx", 836, "crossoverHz"),
+            (targets["T2_flw_and_noise_suppression"], "ectl_trn_approach", None, "noise"),
+        ):
+            old = obj[key]
+            obj[key] = bad
+            with self.subTest(field=field), self.assertRaisesRegex(ValueError, field):
+                self.check(self.flow)
+            obj[key] = old

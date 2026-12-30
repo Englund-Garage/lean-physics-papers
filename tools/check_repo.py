@@ -31,13 +31,19 @@ def yaml_axioms(text):
     return {l.split('"')[1] for l in m.group(1).splitlines()} if m else None
 
 def check_laser_precision(src, metrics, lean):
-    """Cross-check the eight line-indexed readings, including units and precision."""
+    """Cross-check Report against the reading-order extraction and metrics."""
     data = metrics["targets"]["T4_device_metrics"]
     anchors = data["reporting_precision"]
     if anchors["source"] != "paper_text_flow.txt":
         raise ValueError("unexpected precision source")
     flow = (src / anchors["source"]).read_text().split("\n")
-    fields = lean.splitlines()
+    code = COMMENT.sub("", lean)
+    declaration, sep, body = code.partition("def reported : Report where")
+    if not sep:
+        raise ValueError("missing reported certificate data")
+    fields = declaration.partition("structure Report where")[2].splitlines()
+    assignments = body.partition("def pdfSha256")[0].splitlines()
+    checked = set()
 
     def rational(decimal):
         whole, _, places = decimal.partition(".")
@@ -75,15 +81,76 @@ def check_laser_precision(src, metrics, lean):
                 text = f"{raw}-Hz {label}" if section == "abstract" else f"{raw} Hz"
                 value = rational(raw)
             typ = "(ℚ × ℚ)" if value.startswith("(") else "ℚ"
-            if not 1 <= line <= len(flow):
+            if type(line) is not int or not 1 <= line <= len(flow):
                 raise ValueError(f"{name}: invalid source line {line}")
             source_line = flow[line - 1]
             if device == "unpackaged_ectl" and section == "abstract":
                 source_line = source_line.replace("–", "-")
             if not (re.search(r"(?<![0-9.])" + re.escape(text), source_line)
                     and f"  {name} : Printed {line} {typ}" in fields
-                    and f"  {name} := ⟨{value}⟩" in fields):
+                    and f"  {name} := ⟨{value}⟩" in assignments):
                 raise ValueError(f"{name}: source, JSON and Lean disagree at line {line}")
+            checked.add(name)
+
+    # Independently pin the remaining transcriptions, including the units,
+    # million-scale Q values, scientific notation and kHz to Hz conversion.
+    ectl = data["unpackaged_ectl"]
+    hybrid = data["packaged_hybrid_ectl"]
+    coil = data["coil_4m"]
+    rings = data["vernier_rings"]
+    thermal = metrics["targets"]["T3_thermal_decorrelation"]
+    noise = metrics["targets"]["T2_flw_and_noise_suppression"]
+
+    def reading(name, literal, actual, expected, line, quote):
+        if type(actual) is not type(expected) or actual != expected:
+            raise ValueError(f"{name}: unexpected JSON reading")
+        excerpt = "\n".join(flow[line - 1:line + quote.count("\n")])
+        if not re.search(r"(?<![0-9.])" + re.escape(quote), excerpt):
+            raise ValueError(f"{name}: source mismatch at line {line}")
+        if f"  {name} := {literal}" not in assignments:
+            raise ValueError(f"{name}: unexpected Lean transcription")
+        checked.add(name)
+
+    reading("sampledNm", "(1515, 1570)", ectl["flw_wavelength_span_nm"], "1515-1570",
+            411, "1,515 nm to 1,570 nm")
+    reading("tuningApproxNm", "60", ectl["tuning_range"], "nearly 60 nm / 60-nm",
+            146, "tunes over nearly 60 nm")
+    reading("ilwHz", "(299, 505)", ectl["ilw_hz"], "299-505", 147, "ILWs of 299–505 Hz")
+    reading("ilwSpanNm", "30", ectl["ilw_span"], "30-nm range (measured 1540-1570 nm)",
+            148, "measured over a 30-nm range")
+    reading("ilwSampleNmHz", "(1540, 299)", ectl["ilw_at_1540nm_hz"], 299,
+            411, "stabilized ECTL was 299 Hz at\n1,540 nm,")
+    reading("adevAndMs", "(65/10^14, 8/100)", ectl["adev"], "6.5e-13 at 0.08 ms",
+            416, "of 6.5 × 10−13 at 0.08 ms")
+    reading("driftKHzPerS", "225", ectl["linear_drift"], "225 kHz/s",
+            416, "with 225 kHz s−1 linear drift")
+    reading("packagedFlwHz", "66/10", hybrid["flw_hz"], 6.6, 30, "achieved 6.6-Hz FLW")
+    reading("packagedIlwHz", "1597/10", hybrid["ilw_hz"], 159.7, 30, "and 159.7-Hz ILW")
+    reading("packagedNm", "1532", hybrid["wavelength_nm"], 1532, 30, "at 1,532 nm")
+    reading("sbsMW", "9", data["sbs_laser"]["output_power_mW"], 9, 446, "delivering 9 mW")
+    reading("coilM", "4", coil["length_m"], 4, 386, "The 4-m coil resonator")
+    reading("coilQ", "28000000", coil["loaded_Q"], 28000000, 386, "loaded Q of 28 million")
+    reading("fsrMHz", "48", coil["fsr_MHz"], 48, 387, "its 48-MHz FSR")
+    reading("slopesMHzPerV", "(14/100, 53/100)", coil["error_signal_slopes_MHz_per_V"],
+            "0.14-0.53", 387, "slopes of 0.14–0.53 MHz V−1")
+    reading("vernierQAtNm", "(1650000, 1550)", (rings["loaded_Q"], rings["at_wavelength_nm"]),
+            (1650000, 1550), 371, "loaded Q’s of 1.65 million at\n1,550 nm,")
+    reading("spacingUm", "25", thermal["winding_spacing_um"], 25, 398, "25-µm centre-to-centre")
+    reading("crossoverHz", "835", thermal["nu_c_hz_approx"], 835, 400, "νc ≈ 835 Hz")
+    if not all(isinstance(noise[k], str) for k in ("ectl_trn_approach", "suppression")):
+        raise ValueError("expected textual noise reports")
+    reading("trnBandHz", "(2000, 50000)", noise["ectl_trn_approach"].split(",")[0],
+            "approaches the estimated TRN limit of the 4-m coil resonator between 2 kHz and 50 kHz offset",
+            393, "between 2 kHz and 50 kHz offset")
+    orders, _, offset = noise["suppression"].partition(" of magnitude of frequency-noise reduction near the ")
+    reading("nearHz", "100", offset.split(";")[0], "100-Hz Fourier frequency offset (stabilized ECTL)",
+            392, "near the 100-Hz Fourier frequency offset")
+    reading("approxOrders", "6", orders,
+            "approximately 6 orders", 391, "achieved approximately 6 orders of")
+
+    names = [line.strip().split(" : ")[0] for line in fields if line.strip()]
+    if sorted(names) != sorted(checked) or len([a for a in assignments if a.strip()]) != len(checked):
+        raise ValueError("Report field coverage mismatch")
 
 
 def main():
@@ -121,7 +188,7 @@ def main():
                 try:
                     check_laser_precision(src, metrics, lean)
                 except (KeyError, TypeError, ValueError) as error:
-                    errs.append(f"{pid}: precision check failed: {error}")
+                    errs.append(f"{pid}: laser report check failed: {error}")
                 names = re.findall(r"^theorem (\w+)", lean, re.M)
                 expected_prints = [f"#print axioms NatureLasers.{n}" for n in names]
                 if not names or (d / "PrintAxioms.lean").read_text().splitlines() != [

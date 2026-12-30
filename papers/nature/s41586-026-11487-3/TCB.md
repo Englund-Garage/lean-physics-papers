@@ -47,6 +47,14 @@ at its specified line and to the corresponding line index and rational literal
 in Lean. The extraction metadata identifies the tool without naming the machine
 used to run it. The PDF and both text extractions remain byte-identical.
 
+For the other 21 fields of `Report`, `tools/check_repo.py` compares each
+Lean assignment with a fixed transcription, checks the corresponding JSON
+reading and looks for the printed quantity at the cited extraction line.
+For example, the ECTL band of 2–50 kHz corresponds to the rational endpoints
+2000 and 50000 Hz. The checker requires coverage of all 29 fields. These
+comparisons detect changes to the transcriptions. Interpreting the source
+and selecting the correct printed quantity still require human review.
+
 For display step h and abstract reading a, DisplayCompatible checks that
 the detailed value lies in [a − h/2, a + h/2). This nearest, ties-up
 convention is an explicit compatibility test. The authors do not specify
