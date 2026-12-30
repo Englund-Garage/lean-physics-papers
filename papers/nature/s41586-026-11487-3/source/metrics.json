@@ -1,0 +1,118 @@
+{
+  "paper": {
+    "title": "Versatile photonic integration of modulation-free stabilized lasers",
+    "authors": [
+      "David A. S. Heim",
+      "Kaikai Liu",
+      "Kwangwoong Kim",
+      "Tzu-Yung Huang",
+      "Mohamad Hossein Idjadi",
+      "Rahul Chawlani",
+      "Karl D. Nelson",
+      "Nicolas K. Fontaine",
+      "Daniel J. Blumenthal"
+    ],
+    "journal": "Nature",
+    "doi": "10.1038/s41586-026-11487-3",
+    "license": "CC-BY-4.0 (open access)",
+    "funding_note": "NSF NQVL award 2533041 (per source metadata / paper acknowledgements)"
+  },
+  "source_pdf": {
+    "file": "s41586-026-11487-3.pdf",
+    "sha256": "fea6e2cd2673968fc0be88d9bced16f01f80f36438ee5b340357dc438db31d2e",
+    "pages": 10,
+    "bytes": 2356911
+  },
+  "extractions": {
+    "paper_text_layout.txt_sha256": "392fe7679b49834a26683ac37074fbc81a97fd0f31796de100aa2739f6c40c8b",
+    "paper_text_flow.txt_sha256": "09e0aeaa3348a6e2de109c510f4863d1a7f81cdc0204fa0dd06748123b8d064a",
+    "tool": "pdftotext (poppler)"
+  },
+  "note": "All values below are REPORTED measured/estimated quantities from the paper. They are checked data bound to the PDF SHA-256, to be encoded in Lean as named hypotheses / certificate structures, never as axioms. The main PDF has no numbered equations; the CL-MZI transfer function is in Supplementary Information section 5 (not attached).",
+  "targets": {
+    "T1_integral_linewidth_1_over_pi": {
+      "quote": "The 1/pi ILW reported here was calculated using the reverse integration method in which we integrated the power spectral density of the frequency noise from the maximum Fourier frequency downwards until the cumulative integral reached 1/pi rad^2, with the lower Fourier-frequency limit at that point defining the 1/pi ILW.",
+      "location": "Methods, 'Frequency-noise measurements'"
+    },
+    "T2_flw_and_noise_suppression": {
+      "flw_definition_note": "Paper identifies the FLW with the intrinsic linewidth set by the Schawlow-Townes noise floor (high-Fourier-frequency noise floor governed by intrinsic FLW).",
+      "suppression": "approximately 6 orders of magnitude of frequency-noise reduction near the 100-Hz Fourier frequency offset (stabilized ECTL); stabilized SBS: approximately 6 orders of magnitude near 100-Hz offset",
+      "servo_band": "Within the servo bandwidth, feedback drives laser frequency noise towards the TRN floor of the reference cavity across the 10 Hz-to-0.1 MHz Fourier-frequency range.",
+      "ectl_trn_approach": "approaches the estimated TRN limit of the 4-m coil resonator between 2 kHz and 50 kHz offset, servo bump at the 0.1-MHz locking bandwidth",
+      "sbs_trn_approach": "approached the TRN limit between 1 kHz and 50 kHz offset, servo bump at 0.8 MHz (lock loop bandwidth)",
+      "servo_bumps": "between 0.1 MHz and 1.7 MHz; hybrid packaging raises servo bump frequency to 1.7 MHz"
+    },
+    "T3_thermal_decorrelation": {
+      "winding_spacing_um": 25,
+      "nu_c_hz_approx": 835,
+      "quote": "For the present coils, with 25-um centre-to-centre spacing, this thermal decorrelation condition holds above around 835 Hz (Supplementary Information section 8)",
+      "caveat": "Below nu_c adjacent windings become thermally correlated and the true TRN is higher than the modelled curve; stabilized-laser noise below 835 Hz was dominated by environmental perturbations rather than TRN."
+    },
+    "T4_device_metrics": {
+      "reporting_precision": {
+        "source": "paper_text_flow.txt",
+        "interpretation": "Abstract and detailed body entries are separate printed readings. The abstract is consistent with rounding the body to the stated step (nearest, ties up for this check). The paper does not specify a tie rule. FLW means fundamental linewidth and ILW means integral linewidth. For ADEV only the displayed averaging time changes precision.",
+        "line_numbering": "One-based lines counted by LF, including blank lines.",
+        "unpackaged_ectl.flw_hz": {"abstract_line": 27, "body_line": 147, "abstract_step_hz": 0.1},
+        "sbs_laser.flw_hz": {"abstract_line": 32, "body_line": 461, "abstract_step_hz": 1},
+        "sbs_laser.ilw_hz": {"abstract_line": 32, "body_line": 461, "abstract_step_hz": 1},
+        "sbs_laser.adev": {"abstract_line": 32, "body_line": 604, "abstract_time_step_ms": 1}
+      },
+      "unpackaged_ectl": {
+        "flw_hz_abstract": "1.7-10.5",
+        "flw_hz_body": "1.65-10.48",
+        "flw_wavelength_span_nm": "1515-1570",
+        "tuning_range": "nearly 60 nm / 60-nm",
+        "ilw_hz": "299-505",
+        "ilw_span": "30-nm range (measured 1540-1570 nm)",
+        "ilw_at_1540nm_hz": 299,
+        "adev": "6.5e-13 at 0.08 ms",
+        "linear_drift": "225 kHz/s",
+        "fractional_stability_improvement": "approximately 24 dB",
+        "threshold_mA": 70,
+        "output_power_mW": 1,
+        "output_wavelength_nm": 1540,
+        "rsoa_current_mA": 220,
+        "smsr_up_to_db": 65,
+        "feedback_tolerance_db_vs_dfb": 30
+      },
+      "packaged_hybrid_ectl": {
+        "flw_hz": 6.6,
+        "ilw_hz": 159.7,
+        "wavelength_nm": 1532,
+        "free_running_noise_reduction_100_500Hz": "over an order of magnitude vs unpackaged"
+      },
+      "sbs_laser": {
+        "flw_hz_abstract": 4,
+        "flw_hz_body": 3.99,
+        "ilw_hz_abstract": 74,
+        "ilw_hz_body": 74.2,
+        "adev_abstract": "2.8e-13 at 5 ms",
+        "adev_body": "2.8e-13 at 5.12 ms",
+        "linear_drift": "5 kHz/s",
+        "output_power_mW": 9,
+        "smsr_db": 29,
+        "fractional_stability_improvement": "approximately 24 dB"
+      },
+      "coil_4m": {
+        "loaded_Q": 28000000,
+        "fsr_MHz": 48,
+        "error_signal_slopes_MHz_per_V": "0.14-0.53",
+        "length_m": 4
+      },
+      "vernier_rings": {
+        "loaded_Q": 1650000,
+        "at_wavelength_nm": 1550
+      },
+      "measurement_ofd": {
+        "delay_m": 200,
+        "fsr_MHz": 1.03,
+        "comb_frep_MHz": 100
+      },
+      "thermal": {
+        "clmzi_temp_sensitivity": "approximately 1 MHz/mK",
+        "dn_dT_SiO2": "approximately 1e-5 K^-1"
+      }
+    }
+  }
+}
