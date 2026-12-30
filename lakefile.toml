@@ -13,7 +13,7 @@ weak.linter.sorryStatement = true
 
 [[require]]
 name = "QITFoundation"
-git = "https://github.com/Englund-Garage/foundation-ax"
+git = "https://github.com/aadarwal/foundation-ax"
 # foundation-ax v0.2.0 (MIT); brings AxQMLib 1bc36021 and Mathlib 8b36beaa
 rev = "fa2a566aecdf80621db2e64b079cd89a330d7c75"
 
