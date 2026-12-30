@@ -19,7 +19,9 @@ CI writes fresh logs at the checkout root and uploads them in the
 the [theorem axioms](theorem-axioms.log), [repository audit](axiom-audit.log)
 and [kernel replay](replay.log) for the source commit in the
 [indexing receipt](formalization_receipt.json). The repository audit covers
-six paper libraries and two shared libraries.
+six paper libraries and two shared libraries. The repository checker compares
+the receipt with the source hashes, theorem list, recorded axioms and kernel
+replay. CI also compares fresh theorem output with the committed log.
 
 ## Reproduce locally
 
@@ -34,6 +36,7 @@ echo "$out"
 python3 tools/check_repo.py
 lake build
 lake env lean "$paper/PrintAxioms.lean" > "$out/theorem-axioms.log"
+diff -u "$paper/theorem-axioms.log" "$out/theorem-axioms.log"
 lean --version > "$out/replay.log"
 lake env leanchecker -v NatureLasers >> "$out/replay.log" 2>&1
 lake env lean tools/AxiomAudit.lean > "$out/axiom-audit.log"

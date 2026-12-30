@@ -42,6 +42,7 @@ jobs:
           set -eo pipefail
           paper=papers/nature/s41586-026-11487-3
           lake env lean "$paper/PrintAxioms.lean" | tee theorem-axioms.log
+          diff -u "$paper/theorem-axioms.log" theorem-axioms.log
           (lean --version && lake env leanchecker -v NatureLasers) 2>&1 | tee replay.log
       - name: Axiom audit (propext, Classical.choice, Quot.sound only)
         run: |

@@ -30,6 +30,44 @@ def yaml_axioms(text):
     m = re.search(r"^status:\n  axioms:\n((?:    - .*\n)+)", text, re.M)
     return {l.split('"')[1] for l in m.group(1).splitlines()} if m else None
 
+def check_laser_receipt(paper, names):
+    """Bind the indexing receipt to the paper inputs and committed Lean outputs."""
+    def unique_fields(pairs):
+        obj = dict(pairs)
+        if len(obj) != len(pairs):
+            raise ValueError("duplicate receipt key")
+        return obj
+
+    receipt = json.loads((paper / "formalization_receipt.json").read_bytes(),
+                         object_pairs_hook=unique_fields)
+    if receipt["library"] != "NatureLasers" or receipt["doi"] != "10.1038/" + paper.name:
+        raise ValueError("receipt library or DOI mismatch")
+    for key, filename in (("pdf_sha256", paper.name + ".pdf"), ("metrics_sha256", "metrics.json")):
+        if receipt[key] != hashlib.sha256((paper / "source" / filename).read_bytes()).hexdigest():
+            raise ValueError(f"receipt {key} mismatch")
+
+    theorems = receipt["theorems"]
+    qualified = [f"NatureLasers.{name}" for name in names]
+    if not isinstance(theorems, dict) or sorted(theorems) != sorted(qualified):
+        raise ValueError("receipt theorem list mismatch")
+    expected = []
+    for name in qualified:
+        axioms = theorems[name]
+        if not isinstance(axioms, list) or not set(axioms) <= ALLOWED or len(set(axioms)) != len(axioms):
+            raise ValueError(f"invalid receipt axioms for {name}")
+        expected.append(f"'{name}' depends on axioms: [{', '.join(axioms)}]" if axioms
+                        else f"'{name}' does not depend on any axioms")
+    if (paper / "theorem-axioms.log").read_text().splitlines() != expected:
+        raise ValueError("receipt and theorem-axioms.log disagree")
+
+    checker = receipt["checker"]
+    replay = (paper / "replay.log").read_text()
+    if (checker["result"] != "pass" or checker["command"] != "lake env leanchecker -v NatureLasers"
+            or checker["output"] != replay or not replay.startswith("Lean (version 4.36.0,")
+            or replay.splitlines()[1:] != ["replaying NatureLasers"]):
+        raise ValueError("receipt and kernel replay disagree")
+
+
 def check_laser_precision(src, metrics, lean):
     """Cross-check Report against the reading-order extraction and metrics."""
     data = metrics["targets"]["T4_device_metrics"]
@@ -190,6 +228,10 @@ def main():
                 except (KeyError, TypeError, ValueError) as error:
                     errs.append(f"{pid}: laser report check failed: {error}")
                 names = re.findall(r"^theorem (\w+)", lean, re.M)
+                try:
+                    check_laser_receipt(d, names)
+                except (KeyError, TypeError, ValueError, OSError) as error:
+                    errs.append(f"{pid}: laser receipt check failed: {error}")
                 expected_prints = [f"#print axioms NatureLasers.{n}" for n in names]
                 if not names or (d / "PrintAxioms.lean").read_text().splitlines() != [
                     "import NatureLasers", *expected_prints

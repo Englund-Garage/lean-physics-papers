@@ -117,3 +117,57 @@ class PrecisionTests(unittest.TestCase):
             with self.subTest(field=field), self.assertRaisesRegex(ValueError, field):
                 self.check(self.flow)
             obj[key] = old
+
+
+class ReceiptTests(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.paper = Path(temp.name) / PAPER.name
+        self.paper.mkdir()
+        (self.paper / "source").symlink_to(PAPER / "source", target_is_directory=True)
+        for name in ("theorem-axioms.log", "replay.log"):
+            shutil.copyfile(PAPER / name, self.paper / name)
+        self.path = self.paper / "formalization_receipt.json"
+        self.original = (PAPER / self.path.name).read_text()
+        self.names = re.findall(r"^theorem (\w+)", (PAPER / "lean/NatureLasers.lean").read_text(), re.M)
+
+    def test_receipt_mutations(self):
+        first = "NatureLasers." + self.names[0]
+        for key, value in (
+            ("pdf_sha256", "0" * 64),
+            ("metrics_sha256", "0" * 64),
+            ("theorems", {}),
+            ("library", "Other"),
+            ("doi", "10.1038/other"),
+        ):
+            data = json.loads(self.original)
+            data[key] = value
+            self.path.write_text(json.dumps(data))
+            with self.subTest(key=key), self.assertRaisesRegex(ValueError, "receipt"):
+                check_repo.check_laser_receipt(self.paper, self.names)
+        for axioms in (["sorryAx"], ["propext", "propext"], ["propext"]):
+            data = json.loads(self.original)
+            data["theorems"][first] = axioms
+            self.path.write_text(json.dumps(data))
+            with self.subTest(axioms=axioms), self.assertRaisesRegex(ValueError, "receipt"):
+                check_repo.check_laser_receipt(self.paper, self.names)
+
+    def test_duplicate_theorem(self):
+        self.path.write_text(self.original.replace(
+            '"theorems": {', '"theorems": {"NatureLasers.area_antitone": [],', 1))
+        with self.assertRaisesRegex(ValueError, "duplicate receipt key"):
+            check_repo.check_laser_receipt(self.paper, self.names)
+
+    def test_missing_or_repeated_log_entries(self):
+        self.path.write_text(self.original)
+        check_repo.check_laser_receipt(self.paper, self.names)
+        for name in ("theorem-axioms.log", "replay.log"):
+            path = self.paper / name
+            text = path.read_text()
+            first, rest = text.split("\n", 1)
+            for changed in (rest, first + "\n" + text):
+                path.write_text(changed)
+                with self.subTest(log=name), self.assertRaisesRegex(ValueError, "receipt"):
+                    check_repo.check_laser_receipt(self.paper, self.names)
+            path.write_text(text)
